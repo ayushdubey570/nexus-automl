@@ -10,37 +10,64 @@ const AGENTS = [
   {
     agent: "01",
     title: "Data Engineering",
-    body: "Deterministic cleaning: numeric-like coercion, missingness and ID guardrails.",
+    body: "Deterministic cleaning. Numeric coercion, missingness limits and identifier guardrails with a full audit trail.",
   },
   {
     agent: "02",
     title: "FLAML Empirical Search",
-    body: "Real estimators benchmarked under a wall-clock budget — no guessing.",
+    body: "Real estimators benchmarked under a fixed time budget and scored on a held-out split.",
   },
   {
     agent: "03",
-    title: "Dashboard Codegen",
-    body: "A standalone Streamlit studio, validated before it reaches you.",
+    title: "Dashboard Code Generation",
+    body: "A standalone Streamlit studio written, syntax-checked and validated before delivery.",
   },
 ];
 
-function GeoMark({ className = "" }: { className?: string }) {
+function HeroGeometry() {
   return (
     <svg
-      viewBox="0 0 120 120"
+      viewBox="0 0 320 320"
       aria-hidden="true"
-      className={className}
+      className="h-full w-full text-ink/20"
       fill="none"
     >
-      <circle cx="44" cy="46" r="36" stroke="currentColor" strokeWidth="1.5" />
-      <path
-        d="M44 46h36a36 36 0 0 1-36 36V46Z"
-        fill="var(--color-accent)"
-        stroke="none"
-      />
-      <rect x="76" y="76" width="34" height="34" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M76 76h34L76 110V76Z" fill="currentColor" opacity="0.9" />
+      <circle cx="170" cy="158" r="118" stroke="currentColor" strokeWidth="1" strokeDasharray="3 7" />
+      <circle cx="170" cy="158" r="82" stroke="currentColor" strokeWidth="1" />
+      <circle cx="170" cy="158" r="46" stroke="currentColor" strokeWidth="1" />
+      <path d="M170 76a82 82 0 0 1 71 123" stroke="var(--color-accent)" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="170" cy="158" r="6" fill="var(--color-accent)" />
+      <rect x="228" y="214" width="48" height="48" rx="10" stroke="currentColor" strokeWidth="1" />
+      <path d="M40 96h34M57 79v34" stroke="currentColor" strokeWidth="1" strokeLinecap="round" />
+      <circle cx="268" cy="70" r="4" stroke="currentColor" strokeWidth="1" />
     </svg>
+  );
+}
+
+function ReportLink({ className = "" }: { className?: string }) {
+  return (
+    <a
+      href="/report.html"
+      target="_blank"
+      rel="noreferrer"
+      className={`group inline-flex items-center gap-2 font-medium text-accent transition-colors hover:text-accent-deep ${className}`}
+    >
+      Read the architecture report
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+        className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+      >
+        <path
+          d="M7 17 17 7m0 0H9m8 0v8"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </a>
   );
 }
 
@@ -90,12 +117,12 @@ export default function App() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-20 border-b-[1.5px] border-ink bg-paper/90 backdrop-blur-sm">
+      <header className="sticky top-0 z-20 border-b border-line/80 bg-paper/80 backdrop-blur-md">
         <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-3">
             <span
               aria-hidden="true"
-              className="flex size-9 items-center justify-center border-[1.5px] border-ink bg-ink font-display text-xl leading-none text-paper"
+              className="flex size-9 items-center justify-center rounded-xl bg-ink font-display text-xl leading-none text-paper shadow-soft"
             >
               N
             </span>
@@ -110,7 +137,7 @@ export default function App() {
           </div>
           <div className="flex items-center gap-2">
             <span className="chip whitespace-nowrap">
-              <span aria-hidden="true" className="size-1.5 bg-moss" />
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-moss" />
               FLAML + LangGraph
             </span>
             <span className="hidden chip sm:inline-flex">Thesis build v1.0</span>
@@ -123,9 +150,11 @@ export default function App() {
           {view !== "results" && error ? (
             <div
               role="alert"
-              className="mb-6 flex items-start gap-3 border-[1.5px] border-danger bg-sheet px-4 py-3 text-sm text-danger shadow-[3px_3px_0_0_var(--color-danger)]"
+              className="animate-fade-up mb-6 flex items-start gap-3 rounded-2xl border border-danger/30 bg-sheet px-4 py-3.5 text-sm text-danger shadow-soft"
             >
-              <span aria-hidden="true" className="font-mono font-semibold">!</span>
+              <span aria-hidden="true" className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-danger/10 font-mono text-xs font-semibold">
+                !
+              </span>
               <div className="min-w-0">
                 <p className="font-semibold">Pipeline error</p>
                 <p className="mt-0.5 break-words text-sm opacity-90">{error}</p>
@@ -136,56 +165,39 @@ export default function App() {
 
         {view === "upload" ? (
           <div className="space-y-5">
-            <section className="grid gap-5 lg:grid-cols-12">
-              <div className="tile flex flex-col justify-between gap-8 p-6 sm:p-9 lg:col-span-8">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="inline-flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-ink-soft">
-                    <span aria-hidden="true" className="size-2 rounded-full bg-accent" />
+            <section className="tile animate-fade-up overflow-hidden p-7 sm:p-10">
+              <div className="relative z-10 grid gap-8 lg:grid-cols-12 lg:items-center">
+                <div className="lg:col-span-8">
+                  <p className="inline-flex items-center gap-2 rounded-full border border-line bg-paper/70 px-3 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-ink-soft">
+                    <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
                     CPU-friendly · no GPU required
                   </p>
-                  <p className="font-mono text-[11px] text-ink-soft">
-                    CSV → agents → studio
-                  </p>
-                </div>
-
-                <div>
-                  <h1 className="max-w-2xl font-display text-5xl leading-[0.95] tracking-[-0.01em] text-ink sm:text-6xl lg:text-7xl">
+                  <h1 className="mt-5 max-w-3xl font-display text-5xl leading-[0.95] tracking-[-0.015em] text-ink sm:text-6xl lg:text-7xl">
                     From raw CSV to a{" "}
                     <span className="italic text-accent">benchmarked studio</span>
                   </h1>
                   <p className="mt-5 max-w-2xl text-pretty text-base leading-relaxed text-ink-soft">
-                    Three agents clean your data, let FLAML empirically search real estimators,
-                    then generate a standalone Streamlit app with uncapped prediction inputs.
-                    No static algorithm tables, no guesswork.
+                    Upload a dataset and a business objective. Three agents clean the data with a
+                    recorded audit trail, benchmark real candidate models in FLAML under a fixed
+                    time budget, then generate a standalone Streamlit prediction studio. Every
+                    model choice is measured, never guessed.
                   </p>
+                  <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line pt-5 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-soft">
+                    <span className="inline-flex items-center gap-2">
+                      <span className="font-semibold text-accent">01</span> Data engineering
+                    </span>
+                    <span className="inline-flex items-center gap-2">
+                      <span className="font-semibold text-accent">02</span> FLAML search
+                    </span>
+                    <span className="inline-flex items-center gap-2">
+                      <span className="font-semibold text-accent">03</span> Studio codegen
+                    </span>
+                  </div>
                 </div>
-
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-ink/15 pt-4 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-soft">
-                  <span>01 · Data engineering</span>
-                  <span>02 · FLAML search</span>
-                  <span>03 · Dashboard codegen</span>
-                </div>
-              </div>
-
-              <div className="tile-dark relative flex flex-col justify-between gap-5 overflow-hidden p-6 lg:col-span-4">
-                <div className="flex items-center justify-between">
-                  <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-paper/60">
-                    Empirical, not guessed
-                  </p>
-                  <span aria-hidden="true" className="font-mono text-[11px] text-paper/60">
-                    NX—01
-                  </span>
-                </div>
-                <GeoMark className="h-40 w-40 self-end text-paper" />
-                <div>
-                  <p className="font-display text-3xl leading-none">
-                    Real models.
-                    <br />
-                    <span className="italic text-accent">Measured results.</span>
-                  </p>
-                  <p className="mt-3 font-mono text-[11px] leading-relaxed text-paper/60">
-                    3 agents · 1 CSV · 0 canned leaderboards
-                  </p>
+                <div className="relative hidden h-64 lg:col-span-4 lg:block" aria-hidden="true">
+                  <div className="animate-ring absolute inset-0">
+                    <HeroGeometry />
+                  </div>
                 </div>
               </div>
             </section>
@@ -196,7 +208,7 @@ export default function App() {
               </div>
 
               <aside className="grid content-start gap-5 lg:col-span-5">
-                <div className="tile p-5 sm:p-6">
+                <div className="tile tile-hover p-6 sm:p-7">
                   <div className="flex items-baseline justify-between gap-3">
                     <h2 className="font-display text-3xl leading-none text-ink">
                       Agent architecture
@@ -205,17 +217,15 @@ export default function App() {
                       3 stages
                     </span>
                   </div>
-                  <ol className="mt-5">
-                    {AGENTS.map((agent, index) => (
+                  <ol className="mt-5 space-y-3">
+                    {AGENTS.map((agent) => (
                       <li
                         key={agent.agent}
-                        className={`flex gap-4 py-4 ${
-                          index === 0 ? "" : "border-t border-ink/15"
-                        }`}
+                        className="flex gap-4 rounded-2xl border border-line bg-paper/45 p-4 transition-colors hover:border-ink/20 hover:bg-paper/80"
                       >
                         <span
                           aria-hidden="true"
-                          className="flex size-9 shrink-0 items-center justify-center border-[1.5px] border-ink bg-paper font-mono text-xs font-semibold text-ink"
+                          className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-line bg-sheet font-mono text-xs font-semibold text-accent shadow-soft"
                         >
                           {agent.agent}
                         </span>
@@ -230,36 +240,38 @@ export default function App() {
                   </ol>
                 </div>
 
-                <div className="tile p-5 sm:p-6">
+                <div className="tile tile-hover p-6 sm:p-7">
                   <h2 className="font-display text-3xl leading-none text-ink">
-                    What happens next
+                    What you receive
                   </h2>
                   <ul className="mt-4 space-y-3 text-xs leading-relaxed text-ink-soft">
                     <li className="flex gap-3">
-                      <span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 bg-accent" />
-                      Cleaning report with every dropped column and reason.
+                      <span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full bg-accent" />
+                      A cleaning report that lists every dropped column and the reason for it.
                     </li>
                     <li className="flex gap-3">
-                      <span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 bg-accent" />
-                      FLAML leaderboard, winning config and holdout metrics.
+                      <span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full bg-accent" />
+                      A FLAML leaderboard, the winning configuration and holdout metrics.
                     </li>
                     <li className="flex gap-3">
-                      <span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 bg-accent" />
-                      LLM justification grounded in the measured numbers.
+                      <span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full bg-accent" />
+                      A plain-language justification grounded in the measured numbers.
                     </li>
                     <li className="flex gap-3">
-                      <span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 bg-accent" />
-                      Downloadable{" "}
-                      <span className="font-mono text-ink">auto_dashboard.py</span>.
+                      <span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full bg-accent" />
+                      A runnable{" "}
+                      <span className="font-mono text-ink">auto_dashboard.py</span> studio with
+                      uncapped prediction inputs.
                     </li>
                   </ul>
-                  <div className="mt-5 border-l-[3px] border-accent bg-accent-soft/60 px-3.5 py-3 text-[11px] leading-relaxed text-ink">
-                    <span className="font-mono font-semibold uppercase tracking-[0.12em]">
+                  <div className="mt-5 rounded-2xl border border-accent/15 bg-accent-soft/50 px-4 py-3.5 text-[11px] leading-relaxed text-ink">
+                    <span className="font-mono font-semibold uppercase tracking-[0.12em] text-accent-deep">
                       Tip —{" "}
                     </span>
-                    keep the FLAML budget near 12s for snappy demos; raise it to 30s for
-                    a deeper search.
+                    keep the FLAML budget near 12s for quick runs. Raise it to 30s when you want
+                    a wider search.
                   </div>
+                  <ReportLink className="mt-5 text-xs" />
                 </div>
               </aside>
             </div>
@@ -268,13 +280,14 @@ export default function App() {
 
         {view === "running" && sessionId ? (
           <div className="mx-auto max-w-3xl space-y-6">
-            <div>
+            <div className="animate-fade-up">
               <p className="eyebrow text-accent">Agent pipeline</p>
               <h1 className="mt-2 font-display text-4xl leading-none text-ink sm:text-5xl">
                 Benchmarking your dataset
               </h1>
-              <p className="mt-3 text-sm text-ink-soft">
-                Agent 1 cleans, Agent 2 runs the FLAML search, Agent 3 writes the studio.
+              <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+                Agent 1 cleans and profiles the data. Agent 2 benchmarks real estimators in FLAML.
+                Agent 3 writes and validates the studio.
               </p>
             </div>
             <PipelineProgress
@@ -290,10 +303,28 @@ export default function App() {
         ) : null}
       </main>
 
-      <footer className="border-t-[1.5px] border-ink py-5">
-        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-4 font-mono text-[11px] text-ink-soft sm:px-6">
-          <p>Nexus AutoML — empirical search with FLAML + LangGraph, explanations via Gemini.</p>
-          <p>FastAPI · React · Vite · Tailwind</p>
+      <footer className="mt-10 border-t border-line bg-sheet/60">
+        <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6">
+          <div className="flex flex-wrap items-start justify-between gap-6">
+            <div className="max-w-xl">
+              <p className="font-display text-2xl leading-none text-ink">Nexus AutoML</p>
+              <p className="mt-2 text-xs leading-relaxed text-ink-soft">
+                Empirical model search with FLAML, orchestration with LangGraph, and grounded
+                explanations with Gemini. FastAPI · React · Vite · Tailwind.
+              </p>
+            </div>
+            <div className="flex flex-col items-start gap-2 sm:items-end">
+              <ReportLink className="text-sm" />
+              <p className="max-w-xs text-[11px] leading-relaxed text-ink-soft sm:text-right">
+                Opens a separate page. It explains the architecture, why FLAML is used, and how
+                each stage stays robust.
+              </p>
+            </div>
+          </div>
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 font-mono text-[11px] text-ink-soft">
+            <p>Thesis build v1.0 · algorithm selection is measured, not guessed.</p>
+            <p>© Nexus AutoML</p>
+          </div>
         </div>
       </footer>
     </div>

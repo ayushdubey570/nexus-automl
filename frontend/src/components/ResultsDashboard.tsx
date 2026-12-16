@@ -83,7 +83,7 @@ function highlightLine(line: string): ReactNode[] {
 function CodeViewer({ code }: { code: string }) {
   const lines = useMemo(() => code.split("\n"), [code]);
   return (
-    <div className="code-scroll max-h-[34rem] border-[1.5px] border-ink bg-sheet">
+    <div className="code-scroll max-h-[34rem] border border-line bg-sheet">
       <pre className="min-w-full py-4 text-ink">
         <code>
           {lines.map((line, index) => (
@@ -130,7 +130,7 @@ function Kpi({
   index: string;
 }) {
   return (
-    <div className="tile-quiet p-4 sm:p-5">
+    <div className="tile-quiet tile-hover p-4 sm:p-5">
       <div className="flex items-baseline justify-between gap-2">
         <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-soft">
           {label}
@@ -218,7 +218,7 @@ export default function ResultsDashboard({ result, onReset }: ResultsDashboardPr
       <div className="tile flex flex-wrap items-start justify-between gap-4 p-6 sm:p-8">
         <div>
           <div className="flex items-center gap-3">
-            <span className="flex size-8 items-center justify-center border-[1.5px] border-ink bg-moss text-sheet">
+            <span className="flex size-8 items-center justify-center rounded-full bg-moss text-sheet">
               <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden="true">
                 <path d="m5 13 4 4L19 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
@@ -227,8 +227,9 @@ export default function ResultsDashboard({ result, onReset }: ResultsDashboardPr
               Run complete
             </h2>
           </div>
-          <p className="mt-3 text-sm text-ink-soft">
-            Target <span className="font-mono text-ink">{result.target_column ?? metadata.target_column ?? "—"}</span>
+          <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+            The benchmark finished and the studio passed validation. Target{" "}
+            <span className="font-mono text-ink">{result.target_column ?? metadata.target_column ?? "—"}</span>
             {" · "}
             <span className="font-mono text-xs">session {result.session_id.slice(0, 12)}…</span>
           </p>
@@ -288,7 +289,7 @@ export default function ResultsDashboard({ result, onReset }: ResultsDashboardPr
       <div
         role="tablist"
         aria-label="Result sections"
-        className="flex w-full flex-wrap gap-1 border-[1.5px] border-ink bg-sheet p-1"
+        className="flex w-full flex-wrap gap-1 rounded-full border border-line bg-sheet p-1 shadow-soft"
       >
         {TABS.map((tab) => (
           <button
@@ -299,9 +300,9 @@ export default function ResultsDashboard({ result, onReset }: ResultsDashboardPr
             aria-selected={activeTab === tab.key}
             aria-controls={`panel-${tab.key}`}
             onClick={() => setActiveTab(tab.key)}
-            className={`flex-1 whitespace-nowrap px-3 py-2.5 text-xs font-semibold transition sm:text-sm ${
+            className={`flex-1 whitespace-nowrap rounded-full px-3 py-2.5 text-xs font-semibold transition duration-200 sm:text-sm ${
               activeTab === tab.key
-                ? "bg-ink text-sheet"
+                ? "bg-ink text-sheet shadow-soft"
                 : "text-ink-soft hover:bg-paper hover:text-ink"
             }`}
           >
@@ -317,9 +318,10 @@ export default function ResultsDashboard({ result, onReset }: ResultsDashboardPr
           aria-labelledby="tab-app"
           className="tile p-5 sm:p-6"
         >
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-ink/15 pb-4">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
             <div className="min-w-0">
-              <h3 className="text-base font-semibold text-ink">auto_dashboard.py</h3>
+              <h3 className="text-base font-semibold text-ink">Generated studio source</h3>
+              <p className="mt-1 font-mono text-[11px] text-ink-soft">auto_dashboard.py</p>
               <p className="mt-1 truncate font-mono text-[11px] text-ink-soft">
                 generated_apps/auto_dashboard_{result.session_id}.py
               </p>
@@ -379,7 +381,7 @@ export default function ResultsDashboard({ result, onReset }: ResultsDashboardPr
           ) : null}
 
           {previewUrl ? (
-            <div className="mb-4 overflow-hidden border-[1.5px] border-ink bg-sheet">
+            <div className="mb-4 overflow-hidden rounded-2xl border border-line bg-sheet shadow-soft">
               <iframe
                 src={previewUrl}
                 title="Nexus AutoML Streamlit preview"
@@ -388,13 +390,13 @@ export default function ResultsDashboard({ result, onReset }: ResultsDashboardPr
             </div>
           ) : (
             <p className="mb-4 text-xs leading-relaxed text-ink-soft">
-              Preview starts the generated Streamlit app on a local port inside this page.
-              The preview stops when the backend stops.
+              Preview starts the generated Streamlit studio on a free local port and embeds it
+              below. The preview stops when the backend stops. You can also open it in a new tab.
             </p>
           )}
 
           {usedTemplate ? (
-            <div className="mb-4 border-l-[3px] border-ochre bg-ochre/[0.07] px-4 py-3 text-xs leading-relaxed text-ink">
+            <div className="mb-4 rounded-xl border border-ochre/20 bg-ochre/[0.06] px-4 py-3 text-xs leading-relaxed text-ink">
               <span className="font-semibold">Deterministic template used. </span>
               {benchmark.dashboard_generator_note ??
                 "Gemini was not available, so the validated fallback template was emitted."}
@@ -404,7 +406,7 @@ export default function ResultsDashboard({ result, onReset }: ResultsDashboardPr
           {code ? (
             <CodeViewer code={code} />
           ) : (
-            <p className="border border-ink/15 bg-paper/60 px-4 py-6 text-sm text-ink-soft">
+            <p className="rounded-2xl border border-line bg-paper/60 px-4 py-6 text-sm text-ink-soft">
               No dashboard code was produced for this session.
             </p>
           )}
@@ -431,7 +433,7 @@ export default function ResultsDashboard({ result, onReset }: ResultsDashboardPr
       {activeTab === "benchmark" ? (
         <div role="tabpanel" id="panel-benchmark" aria-labelledby="tab-benchmark" className="space-y-5">
           <div className="tile p-5 sm:p-6">
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-ink/15 pb-4">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-4">
               <h3 className="font-display text-3xl leading-none text-ink">Empirical search</h3>
               <span className="chip">
                 {benchmark.engine ?? "flaml.AutoML"}
@@ -440,7 +442,7 @@ export default function ResultsDashboard({ result, onReset }: ResultsDashboardPr
             </div>
 
             {benchmark.fallback_used ? (
-              <div className="mb-5 border-l-[3px] border-ochre bg-ochre/[0.07] px-4 py-3 text-xs leading-relaxed text-ink">
+              <div className="mb-5 rounded-xl border border-ochre/20 bg-ochre/[0.06] px-4 py-3 text-xs leading-relaxed text-ink">
                 <span className="font-semibold">FLAML fallback engaged. </span>
                 {benchmark.fallback_reason ?? "FLAML could not complete; a scikit-learn baseline was benchmarked instead."}
               </div>
@@ -483,7 +485,7 @@ export default function ResultsDashboard({ result, onReset }: ResultsDashboardPr
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
                     <thead>
-                      <tr className="border-b-[1.5px] border-ink font-mono text-[10px] uppercase tracking-wider text-ink-soft">
+                      <tr className="border-b border-line font-mono text-[10px] uppercase tracking-wider text-ink-soft">
                         <th scope="col" className="pb-2 pr-3 font-semibold">Estimator</th>
                         <th scope="col" className="pb-2 pr-3 font-semibold">Best loss</th>
                         <th scope="col" className="pb-2 font-semibold">Config</th>
@@ -536,7 +538,7 @@ export default function ResultsDashboard({ result, onReset }: ResultsDashboardPr
                   : "Deterministic fallback rationale"}
               </span>
             </div>
-            <p className="whitespace-pre-line border-l-[3px] border-accent bg-paper/70 py-3 pl-4 pr-3 text-sm leading-relaxed text-ink">
+            <p className="whitespace-pre-line rounded-2xl border border-line bg-paper/60 px-4 py-4 text-sm leading-relaxed text-ink">
               {result.justification ?? "No justification was produced for this run."}
             </p>
           </div>
@@ -571,7 +573,7 @@ export default function ResultsDashboard({ result, onReset }: ResultsDashboardPr
                 </div>
               </dl>
               {metadata.missing_value_strategy ? (
-                <div className="mt-4 border border-ink/15 bg-paper/60 p-4 text-xs leading-relaxed text-ink-soft">
+                <div className="mt-4 rounded-xl border border-line bg-paper/60 p-4 text-xs leading-relaxed text-ink-soft">
                   Numeric gaps: {metadata.missing_value_strategy.numeric}. Categorical gaps:{" "}
                   {metadata.missing_value_strategy.categorical}. Rows are only dropped when the
                   target itself is missing.
@@ -584,7 +586,7 @@ export default function ResultsDashboard({ result, onReset }: ResultsDashboardPr
               {(metadata.dropped_columns ?? []).length > 0 ? (
                 <ul className="space-y-3">
                   {(metadata.dropped_columns ?? []).map((entry) => (
-                    <li key={`${entry.column}-${entry.reason}`} className="border border-ink/15 bg-paper/60 px-3 py-2.5">
+                    <li key={`${entry.column}-${entry.reason}`} className="rounded-xl border border-line bg-paper/55 px-3.5 py-2.5">
                       <p className="font-mono text-xs text-ink">{entry.column}</p>
                       <p className="mt-0.5 text-xs text-ink-soft">{entry.reason}</p>
                     </li>
@@ -648,7 +650,7 @@ export default function ResultsDashboard({ result, onReset }: ResultsDashboardPr
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b-[1.5px] border-ink">
+                    <tr className="border-b border-line">
                       {sampleColumns.map((column) => (
                         <th
                           key={column}

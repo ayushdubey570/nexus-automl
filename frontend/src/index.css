@@ -6,30 +6,39 @@
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
 
-  --color-paper: #f1ece2;
-  --color-sheet: #fbf9f4;
-  --color-ink: #171410;
-  --color-ink-soft: #5e574a;
-  --color-accent: #dd4019;
-  --color-accent-soft: #f6dfd4;
-  --color-moss: #1c6b4a;
-  --color-ochre: #8a5a00;
-  --color-cobalt: #2347a8;
-  --color-danger: #ae2a1d;
+  --color-paper: #f4efe6;
+  --color-sheet: #fffcf7;
+  --color-ink: #1a1612;
+  --color-ink-soft: #6d6457;
+  --color-line: #e0d7c7;
+  --color-accent: #d6471d;
+  --color-accent-deep: #b63a15;
+  --color-accent-soft: #f9e2d6;
+  --color-moss: #22694c;
+  --color-ochre: #93620a;
+  --color-cobalt: #2a4da3;
+  --color-danger: #b02e20;
+
+  --shadow-soft: 0 1px 2px rgba(26, 22, 18, 0.04), 0 18px 40px -26px rgba(26, 22, 18, 0.28);
+  --shadow-lift: 0 2px 4px rgba(26, 22, 18, 0.05), 0 30px 54px -28px rgba(26, 22, 18, 0.38);
+  --shadow-accent: 0 10px 24px -12px rgba(214, 71, 29, 0.65);
 }
 
 @layer base {
   html {
     color-scheme: light;
-    scrollbar-color: rgba(23, 20, 16, 0.35) transparent;
+    scrollbar-color: rgba(26, 22, 18, 0.28) transparent;
+    scroll-behavior: smooth;
   }
 
   body {
     @apply min-h-screen bg-paper font-sans text-ink antialiased;
     background-image:
-      linear-gradient(to right, rgba(23, 20, 16, 0.05) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(23, 20, 16, 0.05) 1px, transparent 1px);
-    background-size: 48px 48px;
+      radial-gradient(900px 520px at 88% -8%, rgba(214, 71, 29, 0.09), transparent 62%),
+      radial-gradient(760px 480px at -10% 18%, rgba(42, 77, 163, 0.06), transparent 60%),
+      linear-gradient(to right, rgba(26, 22, 18, 0.035) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(26, 22, 18, 0.035) 1px, transparent 1px);
+    background-size: auto, auto, 56px 56px, 56px 56px;
     background-attachment: fixed;
   }
 
@@ -38,21 +47,21 @@
   }
 
   :focus-visible {
-    @apply outline-none ring-2 ring-ink ring-offset-2 ring-offset-paper;
+    @apply outline-none ring-2 ring-accent ring-offset-2 ring-offset-paper;
   }
 }
 
 @layer components {
   .tile {
-    @apply relative rounded-none border-[1.5px] border-ink bg-sheet shadow-[4px_4px_0_0_var(--color-ink)];
+    @apply relative rounded-[1.5rem] border border-line bg-sheet shadow-soft;
+  }
+
+  .tile-hover {
+    @apply transition duration-300 ease-out hover:-translate-y-0.5 hover:border-ink/20 hover:shadow-lift;
   }
 
   .tile-quiet {
-    @apply relative rounded-none border border-ink/15 bg-paper/70;
-  }
-
-  .tile-dark {
-    @apply relative rounded-none border-[1.5px] border-ink bg-ink text-paper;
+    @apply relative rounded-2xl border border-line bg-paper/50;
   }
 
   .eyebrow {
@@ -64,41 +73,65 @@
   }
 
   .text-input {
-    @apply w-full rounded-none border-[1.5px] border-ink bg-sheet px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-soft/55 transition focus:border-ink focus:outline-none focus:ring-2 focus:ring-accent/40;
+    @apply w-full rounded-xl border border-line bg-sheet px-4 py-2.5 text-sm text-ink shadow-[inset_0_1px_2px_rgba(26,22,18,0.03)] placeholder:text-ink-soft/55 transition duration-200 focus:border-accent/60 focus:outline-none focus:ring-4 focus:ring-accent/12;
   }
 
   .primary-button {
-    @apply inline-flex items-center justify-center gap-2 rounded-none border-[1.5px] border-ink bg-accent px-5 py-3 text-sm font-semibold text-sheet shadow-[3px_3px_0_0_var(--color-ink)] transition hover:shadow-[4px_4px_0_0_var(--color-ink)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-accent bg-accent px-6 py-3 text-sm font-semibold text-sheet shadow-accent transition duration-200 ease-out hover:-translate-y-0.5 hover:bg-accent-deep active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0;
   }
 
   .ghost-button {
-    @apply inline-flex items-center justify-center gap-2 rounded-none border-[1.5px] border-ink bg-sheet px-4 py-2.5 text-sm font-medium text-ink transition hover:bg-ink hover:text-sheet disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-line bg-sheet/80 px-4 py-2.5 text-sm font-medium text-ink transition duration-200 ease-out hover:-translate-y-0.5 hover:border-ink/30 hover:bg-sheet hover:shadow-soft active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0;
   }
 
   .chip {
-    @apply inline-flex items-center gap-1.5 rounded-none border border-ink bg-sheet px-2.5 py-1 font-mono text-[11px] text-ink;
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-sheet/80 px-3 py-1 font-mono text-[11px] text-ink;
   }
 
   .rule {
-    @apply border-t border-ink/15;
+    @apply border-t border-line;
   }
 
   .code-scroll {
-    @apply overflow-auto font-mono text-[12.5px] leading-relaxed;
+    @apply overflow-auto rounded-2xl font-mono text-[12.5px] leading-relaxed;
     scrollbar-width: thin;
+  }
+
+  .report-prose p {
+    @apply text-[15px] leading-[1.75] text-ink-soft;
+  }
+
+  .report-prose strong {
+    @apply font-semibold text-ink;
+  }
+
+  .report-prose code {
+    @apply rounded-md border border-line bg-paper px-1.5 py-0.5 font-mono text-[12px] text-ink;
+  }
+
+  .report-prose ul {
+    @apply space-y-2.5 text-[15px] leading-[1.7] text-ink-soft;
   }
 }
 
 @layer utilities {
   .animate-fade-up {
-    animation: fade-up 0.35s ease-out both;
+    animation: fade-up 0.5s cubic-bezier(0.22, 0.8, 0.32, 1) both;
+  }
+
+  .animate-fade-in {
+    animation: fade-in 0.6s ease-out both;
+  }
+
+  .animate-ring {
+    animation: ring-pulse 3.2s ease-in-out infinite;
   }
 }
 
 @keyframes fade-up {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -106,8 +139,41 @@
   }
 }
 
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ring-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.03);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-fade-up {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-fade-up,
+  .animate-fade-in,
+  .animate-ring {
     animation: none;
+  }
+
+  .tile-hover,
+  .primary-button,
+  .ghost-button {
+    transition: none;
   }
 }

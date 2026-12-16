@@ -112,17 +112,18 @@ export default function UploadForm({ busy, error, onSubmit }: UploadFormProps) {
       className="tile animate-fade-up p-6 sm:p-8"
       aria-busy={busy}
     >
-      <div className="mb-7 flex items-start justify-between gap-4 border-b border-ink/15 pb-5">
+      <div className="mb-7 flex items-start justify-between gap-4 border-b border-line pb-5">
         <div>
-          <p className="eyebrow">Step 1 / 3</p>
+          <p className="eyebrow text-accent">Step 1 / 3</p>
           <h2 className="mt-2 font-display text-4xl leading-none text-ink">
             Start a new pipeline run
           </h2>
-          <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-            Upload a CSV, describe the objective, and let the agents benchmark real models.
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-ink-soft">
+            Upload a CSV, describe the objective, and let the agents benchmark real candidate
+            models before you decide.
           </p>
         </div>
-        <span className="hidden shrink-0 border-[1.5px] border-ink bg-accent px-2.5 py-1 font-mono text-[11px] font-semibold text-sheet sm:inline-flex">
+        <span className="hidden shrink-0 rounded-full bg-accent-soft px-3 py-1 font-mono text-[11px] font-semibold text-accent-deep sm:inline-flex">
           CSV in · studio out
         </span>
       </div>
@@ -132,12 +133,12 @@ export default function UploadForm({ busy, error, onSubmit }: UploadFormProps) {
           Dataset (CSV)
         </span>
         <div
-          className={`border-[1.5px] border-dashed transition ${
+          className={`rounded-2xl border border-dashed transition duration-300 ${
             dragging
               ? "border-accent bg-accent-soft/70"
               : file
-                ? "border-moss bg-moss/[0.06]"
-                : "border-ink/40 bg-paper/60 hover:border-ink"
+                ? "border-moss/50 bg-moss/[0.05]"
+                : "border-ink/20 bg-paper/55 hover:border-ink/35 hover:bg-paper/80"
           }`}
         >
           <input
@@ -163,7 +164,7 @@ export default function UploadForm({ busy, error, onSubmit }: UploadFormProps) {
           >
             <span
               aria-hidden="true"
-              className="flex size-11 items-center justify-center border-[1.5px] border-ink bg-sheet text-ink"
+              className="flex size-12 items-center justify-center rounded-2xl border border-line bg-sheet text-accent shadow-soft transition-transform duration-300 group-hover:-translate-y-0.5"
             >
               <svg viewBox="0 0 24 24" fill="none" className="size-5" aria-hidden="true">
                 <path
@@ -193,7 +194,7 @@ export default function UploadForm({ busy, error, onSubmit }: UploadFormProps) {
           </label>
         </div>
         {file ? (
-          <button type="button" onClick={clearFile} className="mt-2 font-mono text-[11px] text-ink-soft underline-offset-4 hover:text-ink hover:underline">
+          <button type="button" onClick={clearFile} className="mt-2 rounded-full px-1 font-mono text-[11px] text-ink-soft underline-offset-4 transition-colors hover:text-ink hover:underline">
             Remove selected file
           </button>
         ) : null}
@@ -214,8 +215,8 @@ export default function UploadForm({ busy, error, onSubmit }: UploadFormProps) {
           className="text-input resize-y"
           aria-describedby={describedBy}
         />
-        <p className="mt-1.5 text-xs text-ink-soft">
-          The intent guides target resolution, task-type inference and the AI rationale.
+        <p className="mt-1.5 text-xs leading-relaxed text-ink-soft">
+          The intent guides target resolution, task-type inference and the written rationale.
         </p>
       </div>
 
@@ -242,7 +243,7 @@ export default function UploadForm({ busy, error, onSubmit }: UploadFormProps) {
             <label htmlFor={budgetId} className="field-label mb-0">
               FLAML time budget
             </label>
-            <output htmlFor={budgetId} className="border border-ink bg-paper px-2 py-0.5 font-mono text-xs text-ink">
+            <output htmlFor={budgetId} className="rounded-full border border-line bg-paper px-2.5 py-0.5 font-mono text-xs font-medium text-accent-deep">
               {budget}s
             </output>
           </div>
@@ -255,7 +256,7 @@ export default function UploadForm({ busy, error, onSubmit }: UploadFormProps) {
             value={budget}
             onChange={(event) => setBudget(Number(event.target.value))}
             disabled={busy}
-            className="mt-3 h-1.5 w-full cursor-pointer appearance-none rounded-none bg-ink/15 accent-accent"
+            className="mt-3 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-ink/10 accent-accent"
             aria-valuemin={MIN_TIME_BUDGET}
             aria-valuemax={MAX_TIME_BUDGET}
             aria-valuenow={budget}
@@ -270,12 +271,12 @@ export default function UploadForm({ busy, error, onSubmit }: UploadFormProps) {
 
       <div aria-live="polite" className="min-h-0">
         {validation ? (
-          <p id={validationId} role="alert" className="mb-4 border-l-[3px] border-danger bg-danger/[0.06] px-4 py-3 text-sm text-danger">
+          <p id={validationId} role="alert" className="mb-4 rounded-xl border border-danger/20 bg-danger/[0.06] px-4 py-3 text-sm text-danger">
             {validation}
           </p>
         ) : null}
         {!validation && error ? (
-          <p role="alert" className="mb-4 border-l-[3px] border-danger bg-danger/[0.06] px-4 py-3 text-sm text-danger">
+          <p role="alert" className="mb-4 rounded-xl border border-danger/20 bg-danger/[0.06] px-4 py-3 text-sm text-danger">
             {error}
           </p>
         ) : null}

@@ -61,9 +61,9 @@ function StatusIcon({ status, index }: { status: StageStatus; index: number }) {
     return (
       <span
         aria-hidden="true"
-        className="flex size-9 items-center justify-center border-[1.5px] border-ink bg-accent/10"
+        className="flex size-9 items-center justify-center rounded-xl border border-accent/25 bg-accent-soft"
       >
-        <span className="size-4 animate-spin rounded-full border-2 border-accent/30 border-t-accent" />
+        <span className="size-4 animate-spin rounded-full border-2 border-accent/25 border-t-accent" />
       </span>
     );
   }
@@ -71,7 +71,7 @@ function StatusIcon({ status, index }: { status: StageStatus; index: number }) {
     return (
       <span
         aria-hidden="true"
-        className="flex size-9 items-center justify-center border-[1.5px] border-moss bg-moss text-sheet"
+        className="flex size-9 items-center justify-center rounded-xl bg-moss text-sheet"
       >
         <svg viewBox="0 0 24 24" fill="none" className="size-4">
           <path d="m5 13 4 4L19 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -83,7 +83,7 @@ function StatusIcon({ status, index }: { status: StageStatus; index: number }) {
     return (
       <span
         aria-hidden="true"
-        className="flex size-9 items-center justify-center border-[1.5px] border-danger bg-danger text-sheet"
+        className="flex size-9 items-center justify-center rounded-xl bg-danger text-sheet"
       >
         <svg viewBox="0 0 24 24" fill="none" className="size-4">
           <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -94,7 +94,7 @@ function StatusIcon({ status, index }: { status: StageStatus; index: number }) {
   return (
     <span
       aria-hidden="true"
-      className="flex size-9 items-center justify-center border-[1.5px] border-ink/25 bg-paper font-mono text-xs text-ink-soft"
+      className="flex size-9 items-center justify-center rounded-xl border border-line bg-paper font-mono text-xs text-ink-soft"
     >
       {index + 1}
     </span>
@@ -244,7 +244,7 @@ export default function PipelineProgress({
 
   return (
     <section className="tile animate-fade-up p-6 sm:p-8" aria-labelledby="pipeline-heading">
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-3 border-b border-ink/15 pb-5">
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3 border-b border-line pb-5">
         <div>
           <h2 id="pipeline-heading" className="font-display text-3xl leading-none text-ink">
             {headline}
@@ -256,7 +256,7 @@ export default function PipelineProgress({
         <span className="chip">
           <span
             aria-hidden="true"
-            className={`size-1.5 ${
+            className={`size-1.5 rounded-full ${
               transport === "stream" ? "bg-moss" : "bg-ochre"
             }`}
           />
@@ -270,10 +270,10 @@ export default function PipelineProgress({
         aria-valuemax={100}
         aria-valuenow={progress}
         aria-label="Pipeline progress"
-        className="mb-3 h-2.5 w-full overflow-hidden border-[1.5px] border-ink bg-paper"
+        className="mb-3 h-2 w-full overflow-hidden rounded-full bg-ink/10"
       >
         <div
-          className="h-full bg-accent transition-[width] duration-500 ease-out"
+          className="h-full rounded-full bg-gradient-to-r from-accent to-[#e9774a] transition-[width] duration-700 ease-out"
           style={{ width: `${progress}%` }}
         />
       </div>
@@ -288,21 +288,21 @@ export default function PipelineProgress({
           return (
             <li
               key={stage.key}
-              className={`flex items-start gap-4 border px-4 py-4 transition ${
+              className={`flex items-start gap-4 rounded-2xl border px-4 py-4 transition duration-300 ${
                 status === "running"
-                  ? "border-ink bg-accent-soft/50"
+                  ? "border-accent/30 bg-accent-soft/45 shadow-soft"
                   : status === "complete"
-                    ? "border-moss/40 bg-moss/[0.05]"
+                    ? "border-moss/25 bg-moss/[0.045]"
                     : status === "failed"
-                      ? "border-danger/50 bg-danger/[0.05]"
-                      : "border-ink/15 bg-paper/50"
+                      ? "border-danger/30 bg-danger/[0.05]"
+                      : "border-line bg-paper/40"
               }`}
             >
               <StatusIcon status={status} index={index} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-sm font-semibold text-ink">{stage.title}</h3>
-                  <span className="border border-ink/30 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-ink-soft">
+                  <span className="rounded-full border border-line px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-ink-soft">
                     Agent {stage.agent}
                   </span>
                   <span
@@ -326,13 +326,14 @@ export default function PipelineProgress({
         })}
       </ol>
 
-      <div aria-live="polite" role="status" className="mt-6 border-l-[3px] border-ink bg-paper px-4 py-3">
+      <div aria-live="polite" role="status" className="mt-6 rounded-xl border border-line bg-paper/60 px-4 py-3">
         <p className="text-xs leading-relaxed text-ink">{message}</p>
       </div>
 
       <p className="mt-4 text-[11px] leading-relaxed text-ink-soft">
-        FLAML benchmarks real estimators within the budget you selected. Keep this tab open;
-        results appear automatically when the final agent finishes.
+        FLAML benchmarks real estimators within the budget you selected. Keep this tab open.
+        Results appear automatically when the final agent finishes, or the page switches to
+        polling if the live stream is unavailable.
       </p>
     </section>
   );

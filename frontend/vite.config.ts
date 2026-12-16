@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { fileURLToPath, URL } from "node:url";
 
 /**
  * Extra hostnames allowed to reach the dev server (comma separated).
@@ -16,6 +17,14 @@ const apiTarget = process.env.VITE_API_PROXY_TARGET ?? "http://127.0.0.1:8000";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL("./index.html", import.meta.url)),
+        report: fileURLToPath(new URL("./report.html", import.meta.url)),
+      },
+    },
+  },
   server: {
     host: "0.0.0.0",
     port: 5173,
