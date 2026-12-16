@@ -1,0 +1,27 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+python-multipart==0.0.20
+pydantic==2.10.4
+pydantic-settings==2.7.0
+python-dotenv==1.0.1
+
+# Agent orchestration + Gemini
+langgraph==0.2.62
+langchain-core==0.3.31
+langchain-google-genai==2.0.8
+
+# Empirical AutoML
+flaml[automl]==2.3.4
+scikit-learn==1.6.0
+lightgbm==4.5.0
+xgboost==2.1.3
+
+# Data + generated dashboard runtime
+pandas==2.2.3
+numpy==1.26.4
+# Streamlit renders dataframes through pyarrow; 17.x still supports NumPy 1.26
+# (the NumPy pin FLAML 2.3.x is validated against).
+pyarrow==17.0.0
+matplotlib==3.10.0
+seaborn==0.13.2
+streamlit==1.41.1

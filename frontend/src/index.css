@@ -1,0 +1,113 @@
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap");
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+
+  --color-paper: #f1ece2;
+  --color-sheet: #fbf9f4;
+  --color-ink: #171410;
+  --color-ink-soft: #5e574a;
+  --color-accent: #dd4019;
+  --color-accent-soft: #f6dfd4;
+  --color-moss: #1c6b4a;
+  --color-ochre: #8a5a00;
+  --color-cobalt: #2347a8;
+  --color-danger: #ae2a1d;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    scrollbar-color: rgba(23, 20, 16, 0.35) transparent;
+  }
+
+  body {
+    @apply min-h-screen bg-paper font-sans text-ink antialiased;
+    background-image:
+      linear-gradient(to right, rgba(23, 20, 16, 0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(23, 20, 16, 0.05) 1px, transparent 1px);
+    background-size: 48px 48px;
+    background-attachment: fixed;
+  }
+
+  ::selection {
+    @apply bg-accent text-sheet;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-ink ring-offset-2 ring-offset-paper;
+  }
+}
+
+@layer components {
+  .tile {
+    @apply relative rounded-none border-[1.5px] border-ink bg-sheet shadow-[4px_4px_0_0_var(--color-ink)];
+  }
+
+  .tile-quiet {
+    @apply relative rounded-none border border-ink/15 bg-paper/70;
+  }
+
+  .tile-dark {
+    @apply relative rounded-none border-[1.5px] border-ink bg-ink text-paper;
+  }
+
+  .eyebrow {
+    @apply font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-ink-soft;
+  }
+
+  .field-label {
+    @apply mb-2 block font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-soft;
+  }
+
+  .text-input {
+    @apply w-full rounded-none border-[1.5px] border-ink bg-sheet px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-soft/55 transition focus:border-ink focus:outline-none focus:ring-2 focus:ring-accent/40;
+  }
+
+  .primary-button {
+    @apply inline-flex items-center justify-center gap-2 rounded-none border-[1.5px] border-ink bg-accent px-5 py-3 text-sm font-semibold text-sheet shadow-[3px_3px_0_0_var(--color-ink)] transition hover:shadow-[4px_4px_0_0_var(--color-ink)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .ghost-button {
+    @apply inline-flex items-center justify-center gap-2 rounded-none border-[1.5px] border-ink bg-sheet px-4 py-2.5 text-sm font-medium text-ink transition hover:bg-ink hover:text-sheet disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-none border border-ink bg-sheet px-2.5 py-1 font-mono text-[11px] text-ink;
+  }
+
+  .rule {
+    @apply border-t border-ink/15;
+  }
+
+  .code-scroll {
+    @apply overflow-auto font-mono text-[12.5px] leading-relaxed;
+    scrollbar-width: thin;
+  }
+}
+
+@layer utilities {
+  .animate-fade-up {
+    animation: fade-up 0.35s ease-out both;
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up {
+    animation: none;
+  }
+}

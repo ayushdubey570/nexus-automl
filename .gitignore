@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Python environment files (keep the example)
+backend/.env
+.env
+
+# Node / frontend build
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# Runtime workspace (generated data, models, logs, dashboards)
+backend/workspace/*
+!backend/workspace/*/
+!backend/workspace/*/.gitkeep
+!backend/workspace/.gitkeep
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
