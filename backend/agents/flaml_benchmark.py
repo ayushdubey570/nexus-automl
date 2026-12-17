@@ -431,22 +431,45 @@ def run_flaml_benchmark(state: NexusState) -> Dict[str, Any]:
     flaml_error: Optional[str] = None
     automl = None
 
+    search_validation = "flaml auto split"
+    use_cv = len(X_train) >= 150
+    if task == "classification" and use_cv:
+        class_counts = np.bincount(np.asarray(y_train, dtype=int))
+        use_cv = bool(class_counts.size and int(class_counts.min()) >= 5)
+
     try:
         from flaml import AutoML
 
+        fit_kwargs: Dict[str, Any] = {
+            "X_train": X_train,
+            "y_train": y_train,
+            "task": task,
+            "time_budget": int(round(time_budget)),
+            "metric": metric,
+            "estimator_list": estimators,
+            "verbose": 0,
+            "seed": settings.random_state,
+            "early_stop": True,
+            "log_file_name": str(settings.logs_dir / f"flaml_{state['session_id']}.log"),
+        }
+        if use_cv:
+            # A single holdout slice is noisy on small datasets. Select the
+            # winner with 5-fold CV inside the training split only; the
+            # reported metrics still come from the untouched holdout split.
+            fit_kwargs["eval_method"] = "cv"
+            fit_kwargs["n_splits"] = 5
+            search_validation = "5-fold CV on the training split"
+
         automl = AutoML()
-        automl.fit(
-            X_train=X_train,
-            y_train=y_train,
-            task=task,
-            time_budget=int(round(time_budget)),
-            metric=metric,
-            estimator_list=estimators,
-            verbose=0,
-            seed=settings.random_state,
-            early_stop=True,
-            log_file_name=str(settings.logs_dir / f"flaml_{state['session_id']}.log"),
-        )
+        try:
+            automl.fit(**fit_kwargs)
+        except TypeError:
+            # Older FLAML builds may reject the CV arguments; retry plainly.
+            for key in ("eval_method", "n_splits"):
+                fit_kwargs.pop(key, None)
+            search_validation = "flaml auto split"
+            automl = AutoML()
+            automl.fit(**fit_kwargs)
     except Exception as exc:  # unsupported dtype, tight budget, missing wheel...
         flaml_error = f"{type(exc).__name__}: {exc}"
         automl = None
@@ -538,6 +561,7 @@ def run_flaml_benchmark(state: NexusState) -> Dict[str, Any]:
         "feature_schema": schema,
         "target_classes": class_names,
         "search_seconds": search_seconds,
+        "search_validation": search_validation,
         "fallback_used": False,
     }
 

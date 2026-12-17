@@ -33,15 +33,18 @@ class Settings(BaseSettings):
     gemini_reasoning_model: str = "gemini-2.5-pro"
     llm_temperature: float = 0.2
     llm_timeout_seconds: int = 90
+    # Gemini 2.5 counts thinking tokens in this budget; a full Streamlit app
+    # needs plenty of room so the source is not cut off mid-file.
+    llm_max_output_tokens: int = 16384
 
     # --- HTTP ------------------------------------------------------------
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     max_upload_mb: int = 50
 
     # --- Pipeline --------------------------------------------------------
-    flaml_time_budget: float = Field(default=12.0, ge=3.0, le=120.0)
+    flaml_time_budget: float = Field(default=30.0, ge=3.0, le=120.0)
     flaml_min_time_budget: float = 5.0
-    flaml_max_time_budget: float = 30.0
+    flaml_max_time_budget: float = 60.0
     test_size: float = 0.25
     random_state: int = 42
 

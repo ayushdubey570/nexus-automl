@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import ast
 import json
+import re
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from core.config import settings
 from core.state import NexusState
@@ -611,7 +612,7 @@ def get_gemini_client(model_name: Optional[str] = None, temperature: Optional[fl
             google_api_key=settings.google_api_key,
             temperature=settings.llm_temperature if temperature is None else temperature,
             timeout=settings.llm_timeout_seconds,
-            max_output_tokens=8192,
+            max_output_tokens=settings.llm_max_output_tokens,
         )
     except Exception:
         return None
@@ -687,12 +688,20 @@ def build_fallback_dashboard(state: NexusState) -> str:
 # ---------------------------------------------------------------------------
 # Validation of LLM code before it is allowed to reach the user
 # ---------------------------------------------------------------------------
-REQUIRED_SNIPPETS = ("import streamlit", "read_csv", "predict", "TARGET_COLUMN")
+MIN_DASHBOARD_CHARS = 400
 CAPPED_INPUT_WIDGETS = {"number_input", "slider", "select_slider"}
+MAX_LLM_ATTEMPTS = 3
+STREAMLIT_IMPORT_PATTERN = re.compile(
+    r"^\s*(?:import\s+streamlit\b|from\s+streamlit\s+import\b)", re.MULTILINE
+)
+PYTHON_START_PATTERN = re.compile(
+    r'^(?:from\s+__future__\s+import|import\s+[A-Za-z_]|from\s+[A-Za-z_][\w.]*\s+import|""")'
+)
 
 
-def _has_capped_inputs(tree: ast.AST) -> bool:
-    """Reject min_value/max_value only when used as input widget keywords."""
+def _capped_input_calls(tree: ast.AST) -> List[ast.Call]:
+    """Find Streamlit input widgets that cap values with min_value/max_value."""
+    calls: List[ast.Call] = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
@@ -704,23 +713,131 @@ def _has_capped_inputs(tree: ast.AST) -> bool:
         )
         if name not in CAPPED_INPUT_WIDGETS:
             continue
-        for keyword in node.keywords:
-            if keyword.arg in {"min_value", "max_value"}:
-                return True
-    return False
+        if any(keyword.arg in {"min_value", "max_value"} for keyword in node.keywords):
+            calls.append(node)
+    return calls
 
 
-def validate_dashboard_code(code: str) -> bool:
-    if not code or len(code) < 400:
-        return False
+def _has_capped_inputs(tree: ast.AST) -> bool:
+    """Reject min_value/max_value only when used as input widget keywords."""
+    return bool(_capped_input_calls(tree))
+
+
+def _extract_python_source(raw: str) -> str:
+    """Best-effort extraction of one Python file from raw LLM output."""
+    cleaned = strip_code_fences(raw or "")
+    candidates = [cleaned]
+    lines = cleaned.splitlines()
+    for index, line in enumerate(lines):
+        if PYTHON_START_PATTERN.match(line):
+            candidates.append("\n".join(lines[index:]))
+            break
+    for candidate in candidates:
+        candidate = candidate.strip()
+        if not candidate:
+            continue
+        try:
+            ast.parse(candidate)
+            return candidate
+        except SyntaxError:
+            continue
+    return cleaned.strip()
+
+
+def _remove_capped_input_keywords(source: str) -> str:
+    """Delete min_value=/max_value= keyword arguments from input widgets.
+
+    Instead of rejecting otherwise valid Gemini code, validation repairs it:
+    generated studios must not cap numeric inputs, so the two keywords are
+    removed and the surrounding call is kept valid.
+    """
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return source
+    calls = _capped_input_calls(tree)
+    if not calls:
+        return source
+
+    data = source.encode("utf-8")
+    line_starts = [0]
+    for line in source.splitlines(keepends=True):
+        line_starts.append(line_starts[-1] + len(line.encode("utf-8")))
+
+    spans: List[Tuple[int, int]] = []
+    for call in calls:
+        for keyword in call.keywords:
+            if keyword.arg not in {"min_value", "max_value"}:
+                continue
+            if getattr(keyword, "end_lineno", None) is None:
+                continue
+            start = line_starts[keyword.lineno - 1] + keyword.col_offset
+            end = line_starts[keyword.end_lineno - 1] + keyword.end_col_offset
+            cursor = end
+            while cursor < len(data) and data[cursor:cursor + 1] in (b" ", b"\t"):
+                cursor += 1
+            if cursor < len(data) and data[cursor:cursor + 1] == b",":
+                end = cursor + 1
+            else:
+                cursor = start - 1
+                while cursor >= 0 and data[cursor:cursor + 1] in (b" ", b"\t"):
+                    cursor -= 1
+                if cursor >= 0 and data[cursor:cursor + 1] == b",":
+                    start = cursor
+            spans.append((start, end))
+
+    if not spans:
+        return source
+    spans.sort(reverse=True)
+    merged: List[Tuple[int, int]] = []
+    for start, end in spans:
+        if merged and end >= merged[-1][0]:
+            merged[-1] = (start, max(end, merged[-1][1]))
+        else:
+            merged.append((start, end))
+    repaired = data
+    for start, end in merged:
+        repaired = repaired[:start] + repaired[end:]
+    return repaired.decode("utf-8", errors="replace")
+
+
+def repair_dashboard_code(raw: str) -> str:
+    """Extract the script and repair the one fixable rule violation (input caps)."""
+    source = _extract_python_source(raw)
+    return _remove_capped_input_keywords(source)
+
+
+def dashboard_code_problems(code: str, target_column: Optional[str] = None) -> List[str]:
+    """Return human-readable rejection reasons; an empty list means valid."""
+    if not code or len(code.strip()) < MIN_DASHBOARD_CHARS:
+        return ["The response was empty or too short to be a complete Streamlit app."]
     try:
         tree = ast.parse(code)
-    except SyntaxError:
-        return False
+    except SyntaxError as exc:
+        detail = f"line {exc.lineno}: {exc.msg}" if exc.lineno else str(exc.msg or exc)
+        return [f"The Python source does not parse ({detail})."]
+
     lowered = code.lower()
-    if any(snippet.lower() not in lowered for snippet in REQUIRED_SNIPPETS):
-        return False
-    return not _has_capped_inputs(tree)
+    problems: List[str] = []
+    if not STREAMLIT_IMPORT_PATTERN.search(code):
+        problems.append("The app does not import streamlit.")
+    if "read_csv" not in lowered:
+        problems.append("The app does not read the cleaned CSV with read_csv.")
+    if "predict" not in lowered:
+        problems.append("The app never calls predict on the trained model.")
+    if _has_capped_inputs(tree):
+        problems.append(
+            "Numeric input widgets use min_value or max_value, which caps user input."
+        )
+    if target_column and target_column.lower() not in lowered:
+        problems.append(
+            f"The app does not embed the target column name ('{target_column}')."
+        )
+    return problems
+
+
+def validate_dashboard_code(code: str, target_column: Optional[str] = None) -> bool:
+    return not dashboard_code_problems(code, target_column)
 
 
 def _build_prompt(state: NexusState) -> str:
@@ -752,39 +869,71 @@ Write ONE complete Python file. Hard requirements:
 6. Live prediction form built from FEATURE_COLUMNS: st.selectbox for categoricals, st.number_input for numerics with uncapped values. IMPORTANT: never write the keyword names min_value or max_value anywhere in the file, not even in comments or docstrings. Users must be able to enter extreme/out-of-range values.
 7. For classification show predicted class, predict_proba confidence when supported, and a small probability table.
 8. Display the FLAML winning config and the justification in a model card tab.
-9. End with a plain `main()` call and only ASCII characters.
+9. Keep the file compact (aim for under 450 lines) so the response is never truncated. End with a plain `main()` call and use only ASCII characters.
 Return the raw Python source only, without markdown fences or commentary."""
 
 
 def run_dashboard_generation(state: NexusState) -> Dict[str, Any]:
-    """Ask Gemini for the app, validate it, else fall back to the template."""
+    """Ask Gemini for the app first; use the built-in template only as fallback."""
     source = ""
-    generator = "deterministic-template"
-    llm_error: Optional[str] = None
+    generator = "builtin-template"
+    llm_note: Optional[str] = None
+    attempts = 0
+    metadata = state.get("data_metadata") or {}
+    target = state.get("target_column") or metadata.get("target_column")
+    base_prompt = _build_prompt(state)
 
-    try:
-        raw = generate_text(
-            _build_prompt(state),
-            model_name=settings.gemini_model,
-            temperature=0.15,
+    if not settings.google_api_key:
+        llm_note = (
+            "GOOGLE_API_KEY is not set, so Gemini could not write the studio; "
+            "the built-in fallback template was used."
         )
-        if raw is None:
-            llm_error = (
-                "Gemini was unavailable (missing GOOGLE_API_KEY or API error); "
-                "the deterministic dashboard template was used."
-            )
-        else:
-            candidate = strip_code_fences(raw)
-            if validate_dashboard_code(candidate):
+    else:
+        problems: List[str] = []
+        prompt = base_prompt
+        for attempt in range(1, MAX_LLM_ATTEMPTS + 1):
+            attempts = attempt
+            try:
+                raw = generate_text(
+                    prompt,
+                    model_name=settings.gemini_model,
+                    temperature=0.15,
+                )
+            except Exception as exc:  # pragma: no cover - defensive
+                raw = None
+                problems = [f"Gemini call raised {type(exc).__name__}: {exc}."]
+            if raw is None:
+                if not problems:
+                    problems = [
+                        "Gemini returned no response (API error, timeout or empty answer)."
+                    ]
+                prompt = base_prompt
+                continue
+
+            candidate = repair_dashboard_code(raw)
+            problems = dashboard_code_problems(candidate, target)
+            if not problems:
                 source = candidate
                 generator = f"gemini:{settings.gemini_model}"
-            else:
-                llm_error = (
-                    "The LLM response did not pass dashboard validation; "
-                    "the deterministic template was used."
-                )
-    except Exception as exc:  # pragma: no cover - defensive
-        llm_error = f"Dashboard LLM generation failed ({exc}); template used."
+                break
+
+            # Send the exact validator problems back and ask for a full fix.
+            prompt = (
+                base_prompt
+                + "\n\nYour previous answer was rejected by the automatic validator.\n"
+                + "Problems to fix:\n- "
+                + "\n- ".join(problems)
+                + "\n\nYour previous code:\n"
+                + candidate[:24000]
+                + "\n\nFix every problem and return the complete corrected Python file "
+                "again. Raw Python only, no markdown fences."
+            )
+        if not source:
+            detail = "; ".join(problems[:4]) if problems else "unknown validation error"
+            llm_note = (
+                f"Gemini code was rejected after {attempts} attempt(s): {detail} "
+                "The built-in fallback template was used instead."
+            )
 
     if not source:
         source = build_fallback_dashboard(state)
@@ -795,8 +944,10 @@ def run_dashboard_generation(state: NexusState) -> Dict[str, Any]:
 
     benchmark_summary = dict(state.get("benchmark_summary") or {})
     benchmark_summary["dashboard_generator"] = generator
-    if llm_error:
-        benchmark_summary["dashboard_generator_note"] = llm_error
+    if attempts:
+        benchmark_summary["dashboard_generator_attempts"] = attempts
+    if llm_note:
+        benchmark_summary["dashboard_generator_note"] = llm_note
 
     return {
         "dashboard_code": source,

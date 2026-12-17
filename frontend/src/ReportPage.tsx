@@ -113,11 +113,11 @@ const FLOW: FlowNode[] = [
 const FAILURES = [
   {
     failure: "No Gemini API key",
-    behaviour: "The justification becomes a deterministic summary of the measured numbers. The studio uses the validated fallback template.",
+    behaviour: "The justification becomes a deterministic summary of the measured numbers. The studio uses the built-in fallback template.",
   },
   {
     failure: "Gemini returns malformed or incomplete code",
-    behaviour: "The syntax check and required-import check reject it. The curated template is emitted instead, and the result states why.",
+    behaviour: "The validator repairs safe issues (code fences, capped input keywords) and sends the exact problems back to Gemini for a full rewrite, up to 3 attempts. The built-in template runs only if every attempt fails, and the result states why.",
   },
   {
     failure: "FLAML raises an error or returns no model",
@@ -368,7 +368,7 @@ export default function ReportPage() {
                 {[
                   {
                     t: "Budget-aware by design",
-                    b: "The time budget is a first-class input. A 5–30s window is enough to fit and compare several learners on a CPU.",
+                    b: "The time budget is a first-class input. A 5–60s window (30s default) gives FLAML room to tune and compare several learners on a CPU.",
                   },
                   {
                     t: "Measured, not asserted",
@@ -404,7 +404,7 @@ export default function ReportPage() {
                   ["Target resolution", "The target column comes from the user, or is inferred from the column names and the business intent."],
                   ["Task inference", "The target type and intent decide classification or regression. A minimum of 25 usable rows and at least two classes for classification are required."],
                   ["Encoding and split", "Categorical features are encoded consistently. The data is split 75/25 with a fixed seed (42), stratified for classification when class counts allow."],
-                  ["FLAML AutoML fit", "flaml.AutoML is fitted on the training split with the chosen metric, the time budget, the installed estimator list, early stopping and a fixed seed."],
+                  ["FLAML AutoML fit", "flaml.AutoML is fitted on the training split with the chosen metric, the time budget, the installed estimator list, early stopping and a fixed seed. With at least 150 training rows (and 5+ rows per class), the winner is selected by 5-fold CV inside the training split; otherwise FLAML uses its own split."],
                   ["Candidate estimators", "LightGBM (if installed), Random Forest, Extra Trees, XGBoost (if installed), and L1 Logistic Regression for classification. Random Forest is always present, so the list is never empty."],
                   ["Holdout evaluation", "The winning estimator predicts on the untouched test split. Metrics and probabilities are computed there, not on training data."],
                   ["Leaderboard and config", "Best loss, best configuration per estimator and the winning configuration are extracted, sanitised and returned in the result."],
@@ -436,14 +436,16 @@ export default function ReportPage() {
             >
               <p>
                 With a Gemini key available, the model writes the studio from a detailed prompt
-                that includes the measured facts. The output passes a strict validation gate before
-                it is accepted:
+                that includes the measured facts. Gemini is the primary generator; the built-in
+                template is only a fallback. Every response passes an automatic repair and
+                validation gate before it is accepted:
               </p>
               <ul>
-                <Bullet>Markdown code fences are stripped from the response.</Bullet>
-                <Bullet>The source must parse as valid Python with <code>ast.parse</code>.</Bullet>
-                <Bullet>The code must import Streamlit, read the dataset, and call <code>predict</code>.</Bullet>
-                <Bullet>If any check fails, or no key is configured, the validated fallback template is emitted and the result explains why.</Bullet>
+                <Bullet>Markdown code fences and surrounding prose are trimmed so only Python source remains.</Bullet>
+                <Bullet>Capped input keywords (<code>min_value</code> / <code>max_value</code> on input widgets) are removed automatically instead of rejecting the file.</Bullet>
+                <Bullet>The source must parse as valid Python with <code>ast.parse</code>, import Streamlit, read the dataset, call <code>predict</code>, and embed the target column name.</Bullet>
+                <Bullet>If checks still fail, the exact problems and the previous draft go back to Gemini for a corrected full file, up to 3 attempts.</Bullet>
+                <Bullet>Only when Gemini is unavailable or all attempts fail does the built-in template run. The result states the exact reason.</Bullet>
               </ul>
               <p>The generated studio is built to be genuinely usable:</p>
               <ul>
@@ -570,15 +572,18 @@ export default function ReportPage() {
             >
               <ul>
                 <Bullet>
-                  <strong>Short search window.</strong> A 5–30 second budget explores a narrow part
-                  of the hyperparameter space. A longer budget can find better configurations.
+                  <strong>Finite search window.</strong> A 5–60 second budget (30s default) still
+                  explores only part of the hyperparameter space. A longer budget can find better
+                  configurations.
                 </Bullet>
                 <Bullet>
-                  <strong>Single holdout split.</strong> Evaluation uses one 75/25 split, not nested
-                  cross-validation. Metrics can vary with the split, especially on small datasets.
+                  <strong>Single reported holdout split.</strong> Reported metrics come from one
+                  75/25 split. Model selection uses 5-fold CV inside the training split when the
+                  data allows it, but there is no nested CV. Metrics can vary with the split,
+                  especially on small datasets.
                 </Bullet>
                 <Bullet>
-                  <strong>Syntax validation, not execution.</strong> Generated studio code is
+                  <strong>Validation, not execution.</strong> Generated studio code is repaired and
                   checked with <code>ast.parse</code> and required-call checks. It is not executed
                   automatically during validation, so the preview and manual run remain the final
                   confirmation.

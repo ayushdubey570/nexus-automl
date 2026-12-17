@@ -179,7 +179,11 @@ export default function ResultsDashboard({ result, onReset }: ResultsDashboardPr
   const bestConfigEntries = Object.entries(benchmark.best_config ?? result.best_config ?? {});
   const holdoutEntries = Object.entries(benchmark.holdout ?? {});
   const leaderboard = benchmark.leaderboard ?? [];
-  const usedTemplate = (benchmark.dashboard_generator ?? "").includes("deterministic");
+  const generatorName = benchmark.dashboard_generator ?? "";
+  const usedTemplate = generatorName.length === 0 || !generatorName.startsWith("gemini");
+  const geminiModel = generatorName.startsWith("gemini:")
+    ? generatorName.slice("gemini:".length)
+    : generatorName;
 
   const openPreview = async () => {
     setPreviewLoading(true);
@@ -397,11 +401,23 @@ export default function ResultsDashboard({ result, onReset }: ResultsDashboardPr
 
           {usedTemplate ? (
             <div className="mb-4 rounded-xl border border-ochre/20 bg-ochre/[0.06] px-4 py-3 text-xs leading-relaxed text-ink">
-              <span className="font-semibold">Deterministic template used. </span>
+              <span className="font-semibold">Built-in fallback template used. </span>
               {benchmark.dashboard_generator_note ??
-                "Gemini was not available, so the validated fallback template was emitted."}
+                "Gemini did not produce a usable studio, so the built-in template was emitted."}
             </div>
-          ) : null}
+          ) : (
+            <div className="mb-4 flex flex-wrap items-center gap-2 text-xs leading-relaxed text-ink-soft">
+              <span className="chip">Studio code written by Gemini · {geminiModel}</span>
+              <span>
+                Passed automatic checks: valid Python, reads the dataset, calls predict, and keeps
+                numeric inputs uncapped.
+                {typeof benchmark.dashboard_generator_attempts === "number" &&
+                benchmark.dashboard_generator_attempts > 1
+                  ? ` Accepted on attempt ${benchmark.dashboard_generator_attempts}.`
+                  : ""}
+              </span>
+            </div>
+          )}
 
           {code ? (
             <CodeViewer code={code} />
@@ -448,11 +464,15 @@ export default function ResultsDashboard({ result, onReset }: ResultsDashboardPr
               </div>
             ) : null}
 
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {[
                 { label: "Optimised metric", value: benchmark.metric ?? "—" },
                 { label: "Time budget", value: `${benchmark.time_budget_seconds ?? "—"}s` },
                 { label: "Models tried", value: String(benchmark.models_tried ?? "—") },
+                {
+                  label: "Search validation",
+                  value: benchmark.search_validation ?? "flaml auto split",
+                },
                 {
                   label: "Train / test rows",
                   value: `${benchmark.train_rows ?? "—"} / ${benchmark.test_rows ?? "—"}`,

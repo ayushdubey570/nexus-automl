@@ -39,8 +39,8 @@ only to (a) explain the measured benchmark and (b) generate the deployment artif
 | Agent | Module | Responsibility |
 | --- | --- | --- |
 | 1 | `backend/agents/data_engineer.py` | Whitespace stripping, numeric-like coercion (`" 42.5 "`, `"$1,200"`, `"12%"`), >60% missingness guardrail, identifier/high-cardinality text guardrail, median/mode imputation, profiling report. |
-| 2 | `backend/agents/flaml_benchmark.py` | Target resolution, task inference, stratified split, `flaml.AutoML().fit(...)` with a strict `time_budget` and installed-estimator list, holdout evaluation, leaderboard extraction, Gemini rationale, scikit-learn fallback. |
-| 3 | `backend/agents/dashboard_coder.py` | Gemini-generated `auto_dashboard.py` (fences stripped, AST-validated), deterministic template fallback, safe `LabelEncoder` handling, uncapped numeric inputs, matplotlib/seaborn diagnostics. |
+| 2 | `backend/agents/flaml_benchmark.py` | Target resolution, task inference, stratified split, `flaml.AutoML().fit(...)` with a strict `time_budget` and installed-estimator list (5-fold CV model selection when the training split is large enough), holdout evaluation, leaderboard extraction, Gemini rationale, scikit-learn fallback. |
+| 3 | `backend/agents/dashboard_coder.py` | Gemini-generated `auto_dashboard.py` (fences stripped, auto-repaired, AST-validated, up to 3 attempts with validator feedback), built-in template fallback, safe `LabelEncoder` handling, uncapped numeric inputs, matplotlib/seaborn diagnostics. |
 
 The graph executes `data_engineering → flaml_benchmark → dashboard_generation`, with
 conditional edges that terminate immediately when a node records an error.
@@ -48,12 +48,14 @@ conditional edges that terminate immediately when a node records an error.
 ### Design guarantees
 
 - **No GPU required.** FLAML's time-budgeted search and LightGBM/XGBoost CPU wheels keep
-  interactive runs fast (default `12s`).
+  interactive runs fast (default `30s`).
 - **LLM outages never break the pipeline.** Missing `GOOGLE_API_KEY`, API errors or invalid
   generated code all fall back to deterministic, tested output.
-- **The generated app is validated.** LLM output is stripped of markdown fences, parsed with
-  `ast.parse`, and required to import Streamlit, read the dataset and call `predict` — otherwise
-  the curated template is used.
+- **The generated app is validated.** Gemini output is stripped of markdown fences, repaired
+  (capped input keywords are removed), parsed with `ast.parse`, and required to import
+  Streamlit, read the dataset, call `predict` and embed the target column. If checks still
+  fail, the problems go back to Gemini for a corrected full file (up to 3 attempts); the
+  built-in template is used only when every attempt fails.
 - **Reproducibility.** Fixed `random_state=42`, a persisted cleaned dataset, a persisted results
   JSON per session, and every dropped column recorded with a reason.
 
@@ -147,8 +149,8 @@ Sanity checks:
 | `GEMINI_MODEL` | `gemini-2.5-flash` | Model for dashboard generation |
 | `GEMINI_REASONING_MODEL` | `gemini-2.5-pro` | Model for the statistical justification |
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated allowed origins |
-| `FLAML_TIME_BUDGET` | `12` | Default search budget (seconds) |
-| `FLAML_MIN_TIME_BUDGET` / `FLAML_MAX_TIME_BUDGET` | `5` / `30` | Slider clamp |
+| `FLAML_TIME_BUDGET` | `30` | Default search budget (seconds) |
+| `FLAML_MIN_TIME_BUDGET` / `FLAML_MAX_TIME_BUDGET` | `5` / `60` | Slider clamp |
 | `MAX_UPLOAD_MB` | `50` | Upload limit |
 | `TEST_SIZE` / `RANDOM_STATE` | `0.25` / `42` | Holdout split |
 | `WORKSPACE_DIR` | `backend/workspace` | Artifact root |
@@ -217,7 +219,7 @@ PY
 1. Start backend (`uvicorn main:app --reload`) and frontend (`npm run dev`).
 2. Upload `sample_churn.csv`.
 3. Intent: *"Predict which telecom customers will churn so retention can prioritise outreach."*
-4. Leave **Target column** empty (it should resolve to `Churn`) and keep the budget at 12s.
+4. Leave **Target column** empty (it should resolve to `Churn`) and keep the default 30s budget.
 5. Launch the pipeline and watch the three agent stages stream over SSE.
 6. Verify the KPI cards: Task type = `Classification`, winning estimator from FLAML
    (`lgbm` / `rf` / `extra_tree` / `xgboost`), holdout accuracy, feature count.
@@ -311,8 +313,8 @@ SSE event shapes:
 
 | Failure | Behaviour |
 | --- | --- |
-| No `GOOGLE_API_KEY` | Justification becomes a deterministic summary of the measured numbers; dashboard uses the validated template. |
-| Gemini returns malformed code | `ast.parse` + required-import validation rejects it; template is emitted instead (`benchmark_summary.dashboard_generator_note` explains why). |
+| No `GOOGLE_API_KEY` | Justification becomes a deterministic summary of the measured numbers; dashboard uses the built-in fallback template. |
+| Gemini returns malformed code | The validator repairs safe issues and sends exact problems plus the draft back to Gemini (up to 3 attempts). Only if every attempt fails is the built-in template emitted (`benchmark_summary.dashboard_generator_note` gives the reason). |
 | FLAML raises (unsupported dtype / too-tight budget) | `RandomForestClassifier`/`Regressor` baseline is trained on the same split; `benchmark_summary.fallback_used = true` with `fallback_reason`. |
 | Target requested but missing | HTTP pipeline error naming the available columns. |
 | Single-class target, <25 usable rows, empty CSV | Explicit pipeline error, surfaced through the SSE `error` event. |
@@ -329,9 +331,10 @@ SSE event shapes:
   reported with a numeric reason (missingness percentage or uniqueness ratio).
 - **Why a fallback:** a thesis demo must not fail in front of an examiner due to a flaky API
   call, so both LLM stages have deterministic equivalents.
-- **Honest limitations:** a 5–30s budget searches a narrow slice of the hyperparameter space,
-  the holdout is a single 75/25 split (no nested CV), and dashboard codegen is validated
-  syntactically but not executed automatically.
+- **Honest limitations:** a 5–60s budget (30s default) still searches only part of the
+  hyperparameter space, reported metrics come from a single 75/25 holdout split (no nested CV;
+  model selection uses 5-fold CV inside the training split when data allows), and dashboard
+  codegen is validated syntactically but not executed automatically.
 
 ---
 

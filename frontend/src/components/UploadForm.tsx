@@ -8,8 +8,8 @@ import {
 
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
 const MIN_TIME_BUDGET = 5;
-const MAX_TIME_BUDGET = 30;
-const DEFAULT_TIME_BUDGET = 12;
+const MAX_TIME_BUDGET = 60;
+const DEFAULT_TIME_BUDGET = 30;
 
 export interface UploadSubmission {
   file: File;
@@ -264,7 +264,7 @@ export default function UploadForm({ busy, error, onSubmit }: UploadFormProps) {
           />
           <div className="mt-1 flex justify-between font-mono text-[11px] text-ink-soft">
             <span>5s</span>
-            <span>30s</span>
+            <span>60s</span>
           </div>
         </div>
       </div>

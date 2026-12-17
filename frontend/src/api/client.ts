@@ -93,6 +93,8 @@ export interface BenchmarkSummary {
   fallback_reason?: string;
   dashboard_generator?: string;
   dashboard_generator_note?: string;
+  dashboard_generator_attempts?: number;
+  search_validation?: string;
   justification_source?: string;
 }
 
