@@ -25,7 +25,7 @@ from sklearn.metrics import (
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import LabelEncoder
 
-from agents.dashboard_coder import generate_text
+from agents.dashboard_coder import generate_text_detailed
 from core.config import settings
 from core.state import NexusState
 from utils.file_handlers import (
@@ -54,19 +54,53 @@ def _module_available(module_name: str) -> bool:
     return importlib.util.find_spec(module_name) is not None
 
 
-def _estimator_candidates(task: str) -> List[str]:
-    """Lightweight/strong learners that are actually installed."""
-    candidates: List[str] = []
+def _estimator_candidates(task: str, time_budget: float = 30.0, rows: int = 0) -> List[str]:
+    """Candidate estimator families that are actually installed.
+
+    The list adapts to the task, the installed libraries and the search budget,
+    so the same pipeline works for small tabular data and larger datasets without
+    hard-coded dataset assumptions.
+    """
+    has_xgboost = _module_available("xgboost")
+    has_catboost = _module_available("catboost")
+    core: List[str] = []
     if _module_available("lightgbm"):
-        candidates.append("lgbm")
-    candidates.append("rf")
-    candidates.append("extra_tree")
-    if _module_available("xgboost"):
-        candidates.append("xgboost")
+        core.append("lgbm")
+    core.append("rf")
+    core.append("extra_tree")
+    if has_xgboost:
+        core.append("xgboost")
     if task == "classification":
-        candidates.append("lrl1")
-    # ``rf`` is always available, so this list is never empty.
-    return candidates
+        core.append("lrl1")
+
+    # Extra families need enough budget to be tried fairly; with a very short
+    # budget they would only steal time from the core learners.
+    if time_budget < 15:
+        return core
+    extended = list(core)
+    if has_xgboost:
+        extended.append("xgb_limitdepth")
+    if has_catboost:
+        extended.append("catboost")
+    if task == "classification":
+        extended.append("lrl2")
+        if rows >= 150:
+            extended.append("kneighbor")
+    else:
+        extended.append("sgd")
+    # ``rf`` is always available, so the list is never empty.
+    return extended
+
+
+def _core_estimators(task: str) -> List[str]:
+    """Small safe fallback list if FLAML rejects an extended candidate."""
+    safe: List[str] = []
+    if _module_available("lightgbm"):
+        safe.append("lgbm")
+    safe.extend(["rf", "extra_tree"])
+    if task == "classification":
+        safe.append("lrl1")
+    return safe
 
 
 def infer_task_type(series: pd.Series, target_name: str, user_intent: str) -> str:
@@ -246,15 +280,15 @@ def _explain_with_llm(
     benchmark: Dict[str, Any],
     user_intent: str,
     metadata: Dict[str, Any],
-) -> str:
+) -> Dict[str, Optional[str]]:
     """Ask Gemini to explain the measured benchmark; deterministic fallback."""
     best = benchmark.get("best_estimator")
     metric = benchmark.get("metric")
     holdout = benchmark.get("holdout", {})
     leaderboard = benchmark.get("leaderboard", [])[:5]
-    prompt = f"""You are writing the model-selection rationale for an MSc thesis on
-empirical AutoML. Ground every claim ONLY in the measured numbers below; do not
-invent metrics.
+    not_evaluated = benchmark.get("estimators_not_evaluated") or []
+    prompt = f"""You are writing the model-selection rationale for an AutoML platform.
+Ground every claim ONLY in the measured numbers below; do not invent metrics.
 
 Business intent: {user_intent or 'not provided'}
 Dataset shape after cleaning: {metadata.get('final_shape')}
@@ -262,6 +296,7 @@ Target column: {target}
 Task type: {task}
 FLAML time budget: {benchmark.get('time_budget_seconds')} seconds
 Estimators considered: {benchmark.get('estimators_considered')}
+Estimators not reached within the budget: {not_evaluated or 'none'}
 Winning estimator: {best}
 Optimisation metric: {metric} (lower loss is better)
 Best search loss: {benchmark.get('best_loss')}
@@ -274,14 +309,26 @@ bullet lists). Explain what the empirical search compared, why the winner is a
 defensible choice given its measured loss and holdout behaviour, one concrete
 limitation of a {benchmark.get('time_budget_seconds')}s search budget, and a
 practical recommendation for the next experiment. Cite the actual numbers."""
-    text = generate_text(prompt, model_name=settings.gemini_reasoning_model, temperature=0.2)
+    text, model_used, error = generate_text_detailed(
+        prompt, model_name=settings.gemini_reasoning_model, temperature=0.2
+    )
     if text:
-        return " ".join(text.split())
+        return {
+            "text": " ".join(text.split()),
+            "source": "gemini",
+            "model": model_used,
+            "error": None,
+        }
     reason = (
         "Gemini was unavailable, so this deterministic summary reports the measured "
         "FLAML search results directly."
     )
-    return _benchmark_justification(task, target, benchmark, reason)
+    return {
+        "text": _benchmark_justification(task, target, benchmark, reason),
+        "source": "deterministic-fallback",
+        "model": None,
+        "error": error,
+    }
 
 
 def _sklearn_fallback(
@@ -427,7 +474,7 @@ def run_flaml_benchmark(state: NexusState) -> Dict[str, Any]:
     X_train, X_test, y_train, y_test = _split(X, y, task)
 
     metric = "accuracy" if task == "classification" else "r2"
-    estimators = _estimator_candidates(task)
+    estimators = _estimator_candidates(task, time_budget, len(X_train))
     flaml_error: Optional[str] = None
     automl = None
 
@@ -469,7 +516,32 @@ def run_flaml_benchmark(state: NexusState) -> Dict[str, Any]:
                 fit_kwargs.pop(key, None)
             search_validation = "flaml auto split"
             automl = AutoML()
-            automl.fit(**fit_kwargs)
+            try:
+                automl.fit(**fit_kwargs)
+            except Exception:
+                # An extended estimator may be unsupported; retry with the
+                # small always-supported core list before giving up.
+                safe = _core_estimators(task)
+                if safe == fit_kwargs.get("estimator_list"):
+                    raise
+                estimators = safe
+                fit_kwargs["estimator_list"] = estimators
+                automl = AutoML()
+                automl.fit(**fit_kwargs)
+        except Exception as first_exc:
+            # If an extended candidate is rejected (missing library, unsupported
+            # estimator name), retry once with the safe core list.
+            safe = _core_estimators(task)
+            if safe == estimators:
+                raise first_exc
+            estimators = safe
+            retry_kwargs = dict(fit_kwargs)
+            retry_kwargs["estimator_list"] = estimators
+            automl = AutoML()
+            try:
+                automl.fit(**retry_kwargs)
+            except Exception:
+                raise first_exc
     except Exception as exc:  # unsupported dtype, tight budget, missing wheel...
         flaml_error = f"{type(exc).__name__}: {exc}"
         automl = None
@@ -528,7 +600,22 @@ def run_flaml_benchmark(state: NexusState) -> Dict[str, Any]:
                 "config": _sanitize_config(configs.get(estimator_name, {})),
             }
         )
+    # Make sure a freshly expanded candidate list is visible even when FLAML has
+    # not reached a family inside the budget.
+    seen = {row["estimator"] for row in leaderboard}
+    for estimator_name in estimators:
+        if estimator_name not in seen:
+            leaderboard.append(
+                {
+                    "estimator": str(estimator_name),
+                    "loss": None,
+                    "metric": metric,
+                    "config": {},
+                }
+            )
     leaderboard.sort(key=lambda row: (row["loss"] is None, row["loss"]))
+    evaluated = [row for row in leaderboard if row["loss"] is not None]
+    not_evaluated = [row["estimator"] for row in leaderboard if row["loss"] is None]
     if not leaderboard:
         leaderboard = [
             {
@@ -549,7 +636,8 @@ def run_flaml_benchmark(state: NexusState) -> Dict[str, Any]:
         "primary_metric_value": primary_value,
         "time_budget_seconds": time_budget,
         "estimators_considered": estimators,
-        "models_tried": len(leaderboard),
+        "models_tried": max(1, len(evaluated)),
+        "estimators_not_evaluated": not_evaluated,
         "best_estimator": best_estimator,
         "best_loss": best_loss,
         "best_config": best_config,
@@ -566,12 +654,16 @@ def run_flaml_benchmark(state: NexusState) -> Dict[str, Any]:
     }
 
     metadata = state.get("data_metadata") or {}
-    justification = _explain_with_llm(
+    explanation = _explain_with_llm(
         task, target, benchmark, state.get("user_intent") or "", metadata
     )
-    benchmark["justification_source"] = (
-        "gemini" if settings.google_api_key else "deterministic-fallback"
+    justification = explanation.get("text") or _benchmark_justification(
+        task, target, benchmark, ""
     )
+    benchmark["justification_source"] = explanation.get("source") or "deterministic-fallback"
+    benchmark["justification_model"] = explanation.get("model")
+    if explanation.get("error"):
+        benchmark["justification_error"] = explanation.get("error")
 
     return {
         "target_column": target,

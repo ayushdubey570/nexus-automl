@@ -268,8 +268,8 @@ export default function App() {
                     <span className="font-mono font-semibold uppercase tracking-[0.12em] text-accent-deep">
                       Tip —{" "}
                     </span>
-                    keep the FLAML budget near 12s for quick runs. Raise it to 30s when you want
-                    a wider search.
+                    use 30s for a normal run, 60–120s for a wider search, or 5–10s for a quick
+                    check. Larger budgets let FLAML reach more candidate models.
                   </div>
                   <ReportLink className="mt-5 text-xs" />
                 </div>

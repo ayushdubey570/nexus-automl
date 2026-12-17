@@ -39,7 +39,7 @@ only to (a) explain the measured benchmark and (b) generate the deployment artif
 | Agent | Module | Responsibility |
 | --- | --- | --- |
 | 1 | `backend/agents/data_engineer.py` | Whitespace stripping, numeric-like coercion (`" 42.5 "`, `"$1,200"`, `"12%"`), >60% missingness guardrail, identifier/high-cardinality text guardrail, median/mode imputation, profiling report. |
-| 2 | `backend/agents/flaml_benchmark.py` | Target resolution, task inference, stratified split, `flaml.AutoML().fit(...)` with a strict `time_budget` and installed-estimator list (5-fold CV model selection when the training split is large enough), holdout evaluation, leaderboard extraction, Gemini rationale, scikit-learn fallback. |
+| 2 | `backend/agents/flaml_benchmark.py` | Target resolution, task inference, stratified split, `flaml.AutoML().fit(...)` with a strict `time_budget` and an adaptive installed-estimator list (core families plus extra families such as `xgb_limitdepth`, `catboost`, `lrl2`, `kneighbor` or `sgd` when budget and data allow; 5-fold CV model selection when the training split is large enough), holdout evaluation, leaderboard extraction (including candidates not reached in the budget), Gemini rationale, scikit-learn fallback. |
 | 3 | `backend/agents/dashboard_coder.py` | Gemini-generated `auto_dashboard.py` (fences stripped, auto-repaired, AST-validated, up to 3 attempts with validator feedback), built-in template fallback, safe `LabelEncoder` handling, uncapped numeric inputs, matplotlib/seaborn diagnostics. |
 
 The graph executes `data_engineering → flaml_benchmark → dashboard_generation`, with
@@ -150,7 +150,7 @@ Sanity checks:
 | `GEMINI_REASONING_MODEL` | `gemini-2.5-pro` | Model for the statistical justification |
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated allowed origins |
 | `FLAML_TIME_BUDGET` | `30` | Default search budget (seconds) |
-| `FLAML_MIN_TIME_BUDGET` / `FLAML_MAX_TIME_BUDGET` | `5` / `60` | Slider clamp |
+| `FLAML_MIN_TIME_BUDGET` / `FLAML_MAX_TIME_BUDGET` | `5` / `120` | Slider clamp |
 | `MAX_UPLOAD_MB` | `50` | Upload limit |
 | `TEST_SIZE` / `RANDOM_STATE` | `0.25` / `42` | Holdout split |
 | `WORKSPACE_DIR` | `backend/workspace` | Artifact root |
@@ -314,6 +314,7 @@ SSE event shapes:
 | Failure | Behaviour |
 | --- | --- |
 | No `GOOGLE_API_KEY` | Justification becomes a deterministic summary of the measured numbers; dashboard uses the built-in fallback template. |
+| One Gemini model fails (404 / 429 / timeout) | `generate_text_detailed` retries with the configured fast model, then `gemini-2.5-flash` and `gemini-2.0-flash`. If all fail, the deterministic summary runs and `justification_error` records the API errors. |
 | Gemini returns malformed code | The validator repairs safe issues and sends exact problems plus the draft back to Gemini (up to 3 attempts). Only if every attempt fails is the built-in template emitted (`benchmark_summary.dashboard_generator_note` gives the reason). |
 | FLAML raises (unsupported dtype / too-tight budget) | `RandomForestClassifier`/`Regressor` baseline is trained on the same split; `benchmark_summary.fallback_used = true` with `fallback_reason`. |
 | Target requested but missing | HTTP pipeline error naming the available columns. |
@@ -331,7 +332,7 @@ SSE event shapes:
   reported with a numeric reason (missingness percentage or uniqueness ratio).
 - **Why a fallback:** a thesis demo must not fail in front of an examiner due to a flaky API
   call, so both LLM stages have deterministic equivalents.
-- **Honest limitations:** a 5–60s budget (30s default) still searches only part of the
+- **Honest limitations:** a 5–120s budget (30s default) still searches only part of the
   hyperparameter space, reported metrics come from a single 75/25 holdout split (no nested CV;
   model selection uses 5-fold CV inside the training split when data allows), and dashboard
   codegen is validated syntactically but not executed automatically.
@@ -347,7 +348,7 @@ SSE event shapes:
 | FLAML reports fallback | Check `benchmark_summary.fallback_reason`; usually a dtype edge case or a budget below 5s. |
 | `npm run dev` host blocked | Add the hostname to `VITE_ALLOWED_HOSTS` (comma-separated). |
 | `pyarrow` build error / `No module named 'pkg_resources'` during pip install | Your venv uses Python 3.13. Delete `.venv` and recreate it with Python 3.12 (`rm -rf .venv && python3.12 -m venv .venv`). |
-| Gemini 403/404 | Verify the key, model name and that the Generative Language API is enabled. |
+| Gemini 403/404, or the UI says Gemini unavailable | Verify the key, model name and that the Generative Language API is enabled. The app retries with `gemini-2.5-flash` / `gemini-2.0-flash`; the exact API error is shown under AI reasoning (`benchmark_summary.justification_error`). |
 | `streamlit run` can't find data | Run it from `backend/workspace/generated_apps/`; the script resolves `../clean_data/`. |
 | Port already in use | `uvicorn main:app --reload --port 8001` and `VITE_API_PROXY_TARGET=http://127.0.0.1:8001 npm run dev`. |
 

@@ -116,6 +116,10 @@ const FAILURES = [
     behaviour: "The justification becomes a deterministic summary of the measured numbers. The studio uses the built-in fallback template.",
   },
   {
+    failure: "One Gemini model is unavailable or rate-limited",
+    behaviour: "The request retries with the next configured model (the configured fast model, then safe fallback models). If every model fails, the deterministic summary runs and the result shows the exact API error.",
+  },
+  {
     failure: "Gemini returns malformed or incomplete code",
     behaviour: "The validator repairs safe issues (code fences, capped input keywords) and sends the exact problems back to Gemini for a full rewrite, up to 3 attempts. The built-in template runs only if every attempt fails, and the result states why.",
   },
@@ -368,7 +372,7 @@ export default function ReportPage() {
                 {[
                   {
                     t: "Budget-aware by design",
-                    b: "The time budget is a first-class input. A 5–60s window (30s default) gives FLAML room to tune and compare several learners on a CPU.",
+                    b: "The time budget is a first-class input. A 5–120s window (30s default) gives FLAML room to tune and compare several learners on a CPU.",
                   },
                   {
                     t: "Measured, not asserted",
@@ -572,7 +576,7 @@ export default function ReportPage() {
             >
               <ul>
                 <Bullet>
-                  <strong>Finite search window.</strong> A 5–60 second budget (30s default) still
+                  <strong>Finite search window.</strong> A 5–120 second budget (30s default) still
                   explores only part of the hyperparameter space. A longer budget can find better
                   configurations.
                 </Bullet>

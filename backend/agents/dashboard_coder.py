@@ -618,26 +618,62 @@ def get_gemini_client(model_name: Optional[str] = None, temperature: Optional[fl
         return None
 
 
+FALLBACK_GEMINI_MODELS = ("gemini-2.5-flash", "gemini-2.0-flash")
+
+
+def _model_attempt_order(model_name: Optional[str]) -> List[str]:
+    """Requested model first, then the configured fast model, then safe fallbacks."""
+    order: List[str] = []
+    for candidate in (model_name, settings.gemini_model, *FALLBACK_GEMINI_MODELS):
+        name = (candidate or "").strip()
+        if name and name not in order:
+            order.append(name)
+    return order
+
+
+def _invoke_client(client, prompt: str) -> Optional[str]:
+    response = client.invoke(prompt)
+    content = getattr(response, "content", response)
+    if isinstance(content, list):
+        parts: List[str] = []
+        for item in content:
+            if isinstance(item, dict) and "text" in item:
+                parts.append(str(item["text"]))
+            elif isinstance(item, str):
+                parts.append(item)
+        content = "\n".join(parts)
+    text = str(content or "").strip()
+    return text or None
+
+
+def generate_text_detailed(
+    prompt: str, model_name: Optional[str] = None, temperature: Optional[float] = None
+) -> Tuple[Optional[str], Optional[str], Optional[str]]:
+    """Try Gemini models in order; return (text, model_used, last_error)."""
+    if not settings.google_api_key:
+        return None, None, "GOOGLE_API_KEY is not set"
+    errors: List[str] = []
+    for name in _model_attempt_order(model_name):
+        client = get_gemini_client(model_name=name, temperature=temperature)
+        if client is None:
+            errors.append(f"{name}: Gemini client could not be created")
+            continue
+        try:
+            text = _invoke_client(client, prompt)
+        except Exception as exc:
+            message = str(exc).strip().splitlines()[0] if str(exc).strip() else type(exc).__name__
+            errors.append(f"{name}: {type(exc).__name__}: {message[:200]}")
+            continue
+        if text:
+            return text, name, None
+        errors.append(f"{name}: empty response")
+    return None, None, "; ".join(errors) or "Gemini returned no response"
+
+
 def generate_text(prompt: str, model_name: Optional[str] = None, temperature: Optional[float] = None) -> Optional[str]:
-    """Run a single prompt through Gemini and return plain text (or None)."""
-    client = get_gemini_client(model_name=model_name, temperature=temperature)
-    if client is None:
-        return None
-    try:
-        response = client.invoke(prompt)
-        content = getattr(response, "content", response)
-        if isinstance(content, list):
-            parts: List[str] = []
-            for item in content:
-                if isinstance(item, dict) and "text" in item:
-                    parts.append(str(item["text"]))
-                elif isinstance(item, str):
-                    parts.append(item)
-            content = "\n".join(parts)
-        text = str(content or "").strip()
-        return text or None
-    except Exception:
-        return None
+    """Run a prompt through Gemini (with model fallback) and return plain text or None."""
+    text, _, _ = generate_text_detailed(prompt, model_name=model_name, temperature=temperature)
+    return text
 
 
 # ---------------------------------------------------------------------------
@@ -891,18 +927,20 @@ def run_dashboard_generation(state: NexusState) -> Dict[str, Any]:
     else:
         problems: List[str] = []
         prompt = base_prompt
+        last_api_error: Optional[str] = None
         for attempt in range(1, MAX_LLM_ATTEMPTS + 1):
             attempts = attempt
             try:
-                raw = generate_text(
+                raw, model_used, api_error = generate_text_detailed(
                     prompt,
                     model_name=settings.gemini_model,
                     temperature=0.15,
                 )
             except Exception as exc:  # pragma: no cover - defensive
-                raw = None
-                problems = [f"Gemini call raised {type(exc).__name__}: {exc}."]
+                raw, model_used = None, None
+                api_error = f"{type(exc).__name__}: {exc}"
             if raw is None:
+                last_api_error = api_error
                 if not problems:
                     problems = [
                         "Gemini returned no response (API error, timeout or empty answer)."
@@ -914,7 +952,7 @@ def run_dashboard_generation(state: NexusState) -> Dict[str, Any]:
             problems = dashboard_code_problems(candidate, target)
             if not problems:
                 source = candidate
-                generator = f"gemini:{settings.gemini_model}"
+                generator = f"gemini:{model_used or settings.gemini_model}"
                 break
 
             # Send the exact validator problems back and ask for a full fix.
@@ -930,6 +968,8 @@ def run_dashboard_generation(state: NexusState) -> Dict[str, Any]:
             )
         if not source:
             detail = "; ".join(problems[:4]) if problems else "unknown validation error"
+            if last_api_error:
+                detail = f"{detail} (API: {last_api_error})"
             llm_note = (
                 f"Gemini code was rejected after {attempts} attempt(s): {detail} "
                 "The built-in fallback template was used instead."

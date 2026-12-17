@@ -44,7 +44,7 @@ class Settings(BaseSettings):
     # --- Pipeline --------------------------------------------------------
     flaml_time_budget: float = Field(default=30.0, ge=3.0, le=120.0)
     flaml_min_time_budget: float = 5.0
-    flaml_max_time_budget: float = 60.0
+    flaml_max_time_budget: float = 120.0
     test_size: float = 0.25
     random_state: int = 42
 

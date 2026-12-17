@@ -96,6 +96,9 @@ export interface BenchmarkSummary {
   dashboard_generator_attempts?: number;
   search_validation?: string;
   justification_source?: string;
+  justification_model?: string | null;
+  justification_error?: string;
+  estimators_not_evaluated?: string[];
 }
 
 export interface PipelineResult {

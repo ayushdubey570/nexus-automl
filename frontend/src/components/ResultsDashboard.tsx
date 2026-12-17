@@ -274,7 +274,7 @@ export default function ResultsDashboard({ result, onReset }: ResultsDashboardPr
           value={metricValue}
           hint={
             typeof benchmark.time_budget_seconds === "number"
-              ? `${benchmark.time_budget_seconds}s search budget · ${benchmark.models_tried ?? "—"} candidates`
+              ? `${benchmark.time_budget_seconds}s search budget · ${benchmark.models_tried ?? "—"} models evaluated`
               : "Holdout evaluation"
           }
         />
@@ -501,6 +501,12 @@ export default function ResultsDashboard({ result, onReset }: ResultsDashboardPr
           <div className="grid gap-5 lg:grid-cols-2">
             <div className="tile p-5 sm:p-6">
               <h3 className="mb-4 text-base font-semibold text-ink">Estimator leaderboard</h3>
+              {leaderboard.some((row) => row.loss === null || row.loss === undefined) ? (
+                <p className="mb-3 text-xs leading-relaxed text-ink-soft">
+                  Candidates marked — were not reached within the time budget. Raise the budget
+                  for a wider comparison.
+                </p>
+              ) : null}
               {leaderboard.length > 0 ? (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
@@ -554,13 +560,18 @@ export default function ResultsDashboard({ result, onReset }: ResultsDashboardPr
               <h3 className="font-display text-3xl leading-none text-ink">AI reasoning</h3>
               <span className="chip">
                 {benchmark.justification_source === "gemini"
-                  ? "Gemini · grounded in measured results"
+                  ? `Gemini${benchmark.justification_model ? ` (${benchmark.justification_model})` : ""} · grounded in measured results`
                   : "Deterministic fallback rationale"}
               </span>
             </div>
             <p className="whitespace-pre-line rounded-2xl border border-line bg-paper/60 px-4 py-4 text-sm leading-relaxed text-ink">
               {result.justification ?? "No justification was produced for this run."}
             </p>
+            {benchmark.justification_source !== "gemini" && benchmark.justification_error ? (
+              <p className="mt-3 break-words rounded-xl border border-ochre/20 bg-ochre/[0.06] px-4 py-3 font-mono text-[11px] leading-relaxed text-ink-soft">
+                Gemini call failed: {benchmark.justification_error}
+              </p>
+            ) : null}
           </div>
         </div>
       ) : null}
