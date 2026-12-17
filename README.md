@@ -150,7 +150,9 @@ Sanity checks:
 | `GEMINI_REASONING_MODEL` | `gemini-2.5-pro` | Model for the statistical justification |
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated allowed origins |
 | `FLAML_TIME_BUDGET` | `30` | Default search budget (seconds) |
-| `FLAML_MIN_TIME_BUDGET` / `FLAML_MAX_TIME_BUDGET` | `5` / `120` | Slider clamp |
+
+> The slider and API clamp use a fixed 5–120s window set in code. Old
+> `FLAML_MIN_TIME_BUDGET` / `FLAML_MAX_TIME_BUDGET` keys in your `.env` are ignored.
 | `MAX_UPLOAD_MB` | `50` | Upload limit |
 | `TEST_SIZE` / `RANDOM_STATE` | `0.25` / `42` | Holdout split |
 | `WORKSPACE_DIR` | `backend/workspace` | Artifact root |

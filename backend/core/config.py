@@ -15,6 +15,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
+# Fixed interactive search window for the FLAML time budget (seconds).
+# The frontend slider and the API clamp share this window, so a stale value
+# in backend/.env (for example an old FLAML_MAX_TIME_BUDGET=30) cannot cap it.
+MIN_TIME_BUDGET_SECONDS = 5.0
+MAX_TIME_BUDGET_SECONDS = 120.0
+
 
 class Settings(BaseSettings):
     """Runtime settings loaded from the environment / .env file."""
@@ -43,8 +49,6 @@ class Settings(BaseSettings):
 
     # --- Pipeline --------------------------------------------------------
     flaml_time_budget: float = Field(default=30.0, ge=3.0, le=120.0)
-    flaml_min_time_budget: float = 5.0
-    flaml_max_time_budget: float = 120.0
     test_size: float = 0.25
     random_state: int = 42
 
@@ -93,7 +97,7 @@ class Settings(BaseSettings):
             budget = float(value)
         except (TypeError, ValueError):
             return float(self.flaml_time_budget)
-        return max(self.flaml_min_time_budget, min(self.flaml_max_time_budget, budget))
+        return max(MIN_TIME_BUDGET_SECONDS, min(MAX_TIME_BUDGET_SECONDS, budget))
 
 
 @lru_cache(maxsize=1)
